@@ -21,12 +21,24 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data:; font-src 'self' data:"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data:; font-src 'self' data:; connect-src 'self'"
     }
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["msi"],
+    "resources": {
+      "resources/horarios-solver": "horarios-solver"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "skip"
+      },
+      "wix": {
+        "upgradeCode": "8f7d3a2c-9c4b-4e1a-b2d1-6f3a8c5e9d40",
+        "language": "es-ES"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
