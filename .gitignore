@@ -4,6 +4,7 @@ apps/desktop/src-tauri/target/
 *.db
 *.db-wal
 *.db-shm
-solver/__pycache__/
+__pycache__/
+*.pyc
 solver/.venv/
 .DS_Store

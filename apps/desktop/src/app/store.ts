@@ -6,6 +6,7 @@ export type NavSection =
   | "grupos"
   | "asignaturas"
   | "docentes"
+  | "importar"
   | "generar";
 
 interface AppState {

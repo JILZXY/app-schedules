@@ -5,6 +5,7 @@ import {
   GraduationCap,
   Home,
   Play,
+  Upload,
   Users,
 } from "lucide-react";
 import { AppRouter } from "./app/router";
@@ -20,6 +21,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { id: "grupos", label: "Grupos", icon: GraduationCap },
   { id: "asignaturas", label: "Asignaturas", icon: BookOpen },
   { id: "docentes", label: "Docentes", icon: Users },
+  { id: "importar", label: "Importar", icon: Upload },
   { id: "generar", label: "Generar", icon: Play },
 ];
 

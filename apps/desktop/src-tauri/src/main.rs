@@ -2,6 +2,7 @@
 
 mod commands;
 mod db;
+mod files;
 
 use tauri::Manager;
 
@@ -33,6 +34,11 @@ fn main() {
             commands::datos::get_disponibilidad,
             commands::datos::save_disponibilidad,
             commands::datos::get_mascara_encuentro,
+            files::pick_import_file,
+            files::pick_save_template_file,
+            commands::importar::preview_importacion,
+            commands::importar::ejecutar_importacion,
+            commands::importar::generar_plantilla_importacion,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación Horarios");

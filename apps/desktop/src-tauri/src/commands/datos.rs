@@ -17,7 +17,7 @@ const COLOR_PALETTE: &[&str] = &[
 
 static ID_SEQ: AtomicU64 = AtomicU64::new(1);
 
-fn generate_id(prefix: &str) -> String {
+pub(crate) fn generate_id(prefix: &str) -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -26,7 +26,7 @@ fn generate_id(prefix: &str) -> String {
     format!("{prefix}_{nanos:x}_{seq}")
 }
 
-fn normalize_text(raw: &str) -> String {
+pub(crate) fn normalize_text(raw: &str) -> String {
     let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
     collapsed
         .chars()
@@ -70,7 +70,7 @@ fn clean_periodos(periodos: &[i32]) -> Result<Vec<i32>, String> {
     Ok(set.into_iter().collect())
 }
 
-fn next_free_color(used_colors: &[String]) -> String {
+pub(crate) fn next_free_color(used_colors: &[String]) -> String {
     let used_upper: HashSet<String> = used_colors
         .iter()
         .map(|c| c.trim().to_ascii_uppercase())
@@ -91,7 +91,7 @@ fn validate_color_or_auto(color: Option<&str>, used_colors: &[String]) -> String
     }
 }
 
-fn parse_periodos_json(raw: &str) -> Vec<i32> {
+pub(crate) fn parse_periodos_json(raw: &str) -> Vec<i32> {
     serde_json::from_str::<Vec<i32>>(raw).unwrap_or_default()
 }
 

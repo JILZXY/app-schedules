@@ -10,4 +10,10 @@ export type {
   EncuentroInput,
   Grupo,
   GrupoInput,
+  ImportEntityStats,
+  ImportErrorFila,
+  ImportExecuteReport,
+  ImportHojaPreview,
+  ImportPreviewResult,
+  ImportTipo,
 } from "../../../../packages/shared-types/types";

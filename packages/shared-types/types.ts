@@ -83,3 +83,68 @@ export interface EncuentroInput {
   horas_semanales: number;
   forzar_periodo?: boolean | null;
 }
+
+export type ImportTipo =
+  | "completo"
+  | "encuentros"
+  | "docentes_disponibilidad"
+  | "grupos"
+  | "asignaturas"
+  | "docentes";
+
+export interface ImportErrorFila {
+  hoja: string;
+  fila: number;
+  campo: string;
+  mensaje: string;
+}
+
+export interface ImportHojaPreview {
+  tipo_hoja: string;
+  hoja: string;
+  columnas_archivo: string[];
+  mapeo: Record<string, string | null>;
+  campos_requeridos: string[];
+  campos_opcionales: string[];
+  filas_leidas: number;
+  filas_validas: number;
+  errores: ImportErrorFila[];
+  muestra: Record<string, unknown>[];
+}
+
+export interface ImportPreviewResult {
+  ok: boolean;
+  ruta: string;
+  formato: string;
+  codificacion: string | null;
+  separador: string | null;
+  hojas_disponibles: string[];
+  hojas_preview: ImportHojaPreview[];
+  resumen_entidades: {
+    grupos: number;
+    asignaturas: number;
+    docentes: number;
+    encuentros: number;
+    docentes_sin_disponibilidad: string[];
+  };
+  errores_bloqueantes: string[];
+  advertencias: string[];
+  tiene_errores_bloqueantes: boolean;
+}
+
+export interface ImportEntityStats {
+  nuevos: number;
+  actualizados: number;
+  sin_cambios: number;
+  eliminados: number;
+}
+
+export interface ImportExecuteReport {
+  grupos: ImportEntityStats;
+  asignaturas: ImportEntityStats;
+  docentes: ImportEntityStats;
+  encuentros: ImportEntityStats;
+  disponibilidades_actualizadas: number;
+  docentes_pendientes: string[];
+  advertencias: string[];
+}

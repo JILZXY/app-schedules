@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type {
   Asignatura,
   AsignaturaInput,
@@ -10,6 +11,9 @@ import type {
   EncuentroInput,
   Grupo,
   GrupoInput,
+  ImportExecuteReport,
+  ImportPreviewResult,
+  ImportTipo,
 } from "./types";
 
 /**
@@ -28,6 +32,28 @@ export async function invokeCommand<T>(
   args?: Record<string, unknown>,
 ): Promise<T> {
   return invoke<T>(cmd, args);
+}
+
+export async function subscribeFileDrop(
+  onDropPaths: (paths: string[]) => void,
+  onHoverChange?: (hovering: boolean) => void,
+): Promise<() => void> {
+  if (!isTauriRuntime()) {
+    return () => {};
+  }
+  const unlisten = await getCurrentWebview().onDragDropEvent((event) => {
+    if (event.payload.type === "enter" || event.payload.type === "over") {
+      onHoverChange?.(true);
+    } else if (event.payload.type === "leave") {
+      onHoverChange?.(false);
+    } else if (event.payload.type === "drop") {
+      onHoverChange?.(false);
+      if (event.payload.paths.length > 0) {
+        onDropPaths(event.payload.paths);
+      }
+    }
+  });
+  return unlisten;
 }
 
 // Grupos
@@ -138,5 +164,53 @@ export function getMascaraEncuentro(
 ): Promise<DisponibilidadSlot[]> {
   return invokeCommand<DisponibilidadSlot[]>("get_mascara_encuentro", {
     encuentroId,
+  });
+}
+
+// Importación .xlsx / .csv
+export interface ImportInspectRequest {
+  ruta: string;
+  tipo: ImportTipo;
+  hoja?: string | null;
+  hoja_encuentros?: string | null;
+  hoja_disponibilidad?: string | null;
+  mapeos?: Record<string, Record<string, string | null>> | null;
+}
+
+export function pickImportFile(): Promise<string | null> {
+  return invokeCommand<string | null>("pick_import_file");
+}
+
+export function pickSaveTemplateFile(
+  defaultName: string,
+  formato: "xlsx" | "csv",
+): Promise<string | null> {
+  return invokeCommand<string | null>("pick_save_template_file", {
+    defaultName,
+    formato,
+  });
+}
+
+export function previewImportacion(
+  request: ImportInspectRequest,
+): Promise<ImportPreviewResult> {
+  return invokeCommand<ImportPreviewResult>("preview_importacion", { request });
+}
+
+export function ejecutarImportacion(
+  request: ImportInspectRequest,
+): Promise<ImportExecuteReport> {
+  return invokeCommand<ImportExecuteReport>("ejecutar_importacion", { request });
+}
+
+export function generarPlantillaImportacion(
+  tipo: ImportTipo,
+  formato: "xlsx" | "csv",
+  rutaDestino: string,
+): Promise<string> {
+  return invokeCommand<string>("generar_plantilla_importacion", {
+    tipo,
+    formato,
+    rutaDestino,
   });
 }

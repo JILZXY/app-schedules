@@ -7,6 +7,7 @@ import {
   DisponibilidadEditor,
   MascaraEncuentroModal,
 } from "../features/disponibilidad";
+import { ImportarView } from "../features/importar";
 import { useAppStore, type NavSection } from "./store";
 
 const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"] as const;
@@ -139,6 +140,10 @@ export function AppRouter() {
         renderDisponibilidad={(props) => <DisponibilidadEditor {...props} />}
       />
     );
+  }
+
+  if (activeView === "importar") {
+    return <ImportarView />;
   }
 
   const copy = PLACEHOLDER_COPY[activeView];

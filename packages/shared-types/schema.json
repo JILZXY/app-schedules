@@ -155,6 +155,174 @@
         "horas_semanales": { "type": "integer", "minimum": 1, "maximum": 8 },
         "forzar_periodo": { "type": ["boolean", "null"] }
       }
+    },
+    "ImportTipo": {
+      "type": "string",
+      "enum": [
+        "completo",
+        "encuentros",
+        "docentes_disponibilidad",
+        "grupos",
+        "asignaturas",
+        "docentes"
+      ]
+    },
+    "ImportErrorFila": {
+      "type": "object",
+      "required": ["hoja", "fila", "campo", "mensaje"],
+      "additionalProperties": false,
+      "properties": {
+        "hoja": { "type": "string" },
+        "fila": { "type": "integer", "minimum": 1 },
+        "campo": { "type": "string" },
+        "mensaje": { "type": "string" }
+      }
+    },
+    "ImportHojaPreview": {
+      "type": "object",
+      "required": [
+        "tipo_hoja",
+        "hoja",
+        "columnas_archivo",
+        "mapeo",
+        "campos_requeridos",
+        "campos_opcionales",
+        "filas_leidas",
+        "filas_validas",
+        "errores",
+        "muestra"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tipo_hoja": { "type": "string" },
+        "hoja": { "type": "string" },
+        "columnas_archivo": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "mapeo": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "campos_requeridos": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "campos_opcionales": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "filas_leidas": { "type": "integer", "minimum": 0 },
+        "filas_validas": { "type": "integer", "minimum": 0 },
+        "errores": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ImportErrorFila" }
+        },
+        "muestra": {
+          "type": "array",
+          "items": { "type": "object" }
+        }
+      }
+    },
+    "ImportPreviewResult": {
+      "type": "object",
+      "required": [
+        "ok",
+        "ruta",
+        "formato",
+        "codificacion",
+        "separador",
+        "hojas_disponibles",
+        "hojas_preview",
+        "resumen_entidades",
+        "errores_bloqueantes",
+        "advertencias",
+        "tiene_errores_bloqueantes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "ruta": { "type": "string" },
+        "formato": { "type": "string" },
+        "codificacion": { "type": ["string", "null"] },
+        "separador": { "type": ["string", "null"] },
+        "hojas_disponibles": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hojas_preview": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ImportHojaPreview" }
+        },
+        "resumen_entidades": {
+          "type": "object",
+          "required": [
+            "grupos",
+            "asignaturas",
+            "docentes",
+            "encuentros",
+            "docentes_sin_disponibilidad"
+          ],
+          "properties": {
+            "grupos": { "type": "integer", "minimum": 0 },
+            "asignaturas": { "type": "integer", "minimum": 0 },
+            "docentes": { "type": "integer", "minimum": 0 },
+            "encuentros": { "type": "integer", "minimum": 0 },
+            "docentes_sin_disponibilidad": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "errores_bloqueantes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "advertencias": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "tiene_errores_bloqueantes": { "type": "boolean" }
+      }
+    },
+    "ImportEntityStats": {
+      "type": "object",
+      "required": ["nuevos", "actualizados", "sin_cambios", "eliminados"],
+      "additionalProperties": false,
+      "properties": {
+        "nuevos": { "type": "integer", "minimum": 0 },
+        "actualizados": { "type": "integer", "minimum": 0 },
+        "sin_cambios": { "type": "integer", "minimum": 0 },
+        "eliminados": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "ImportExecuteReport": {
+      "type": "object",
+      "required": [
+        "grupos",
+        "asignaturas",
+        "docentes",
+        "encuentros",
+        "disponibilidades_actualizadas",
+        "docentes_pendientes",
+        "advertencias"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "grupos": { "$ref": "#/$defs/ImportEntityStats" },
+        "asignaturas": { "$ref": "#/$defs/ImportEntityStats" },
+        "docentes": { "$ref": "#/$defs/ImportEntityStats" },
+        "encuentros": { "$ref": "#/$defs/ImportEntityStats" },
+        "disponibilidades_actualizadas": { "type": "integer", "minimum": 0 },
+        "docentes_pendientes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "advertencias": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
     }
   }
 }
