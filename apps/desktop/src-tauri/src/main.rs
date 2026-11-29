@@ -13,6 +13,27 @@ fn main() {
             app.manage(state);
             Ok(())
         })
+        .invoke_handler(tauri::generate_handler![
+            commands::datos::list_grupos,
+            commands::datos::create_grupo,
+            commands::datos::update_grupo,
+            commands::datos::delete_grupo,
+            commands::datos::list_asignaturas,
+            commands::datos::create_asignatura,
+            commands::datos::update_asignatura,
+            commands::datos::delete_asignatura,
+            commands::datos::list_docentes,
+            commands::datos::create_docente,
+            commands::datos::update_docente,
+            commands::datos::delete_docente,
+            commands::datos::list_encuentros,
+            commands::datos::create_encuentro,
+            commands::datos::update_encuentro,
+            commands::datos::delete_encuentro,
+            commands::datos::get_disponibilidad,
+            commands::datos::save_disponibilidad,
+            commands::datos::get_mascara_encuentro,
+        ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación Horarios");
 }

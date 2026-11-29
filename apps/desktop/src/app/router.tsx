@@ -1,3 +1,12 @@
+import {
+  AsignaturasView,
+  DocentesView,
+  GruposView,
+} from "../features/datos";
+import {
+  DisponibilidadEditor,
+  MascaraEncuentroModal,
+} from "../features/disponibilidad";
 import { useAppStore, type NavSection } from "./store";
 
 const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"] as const;
@@ -14,27 +23,13 @@ const HORAS = [
 ] as const;
 
 const PLACEHOLDER_COPY: Record<
-  Exclude<NavSection, "horarios">,
+  Extract<NavSection, "inicio" | "generar">,
   { titulo: string; detalle: string }
 > = {
   inicio: {
     titulo: "Inicio",
     detalle:
       "Panel de KPIs de calidad (% en bloques de 2 h, huecos internos, horas sueltas) disponible en Fase 4.",
-  },
-  grupos: {
-    titulo: "Grupos",
-    detalle: "Catálogo de grupos de la carrera disponible en Fase 1.",
-  },
-  asignaturas: {
-    titulo: "Asignaturas",
-    detalle:
-      "Catálogo de asignaturas, periodos y disponibilidad 5×8 disponible en Fase 1.",
-  },
-  docentes: {
-    titulo: "Docentes",
-    detalle:
-      "Catálogo de docentes y disponibilidad horaria disponible en Fase 1.",
   },
   generar: {
     titulo: "Generar horario",
@@ -119,6 +114,31 @@ export function AppRouter() {
 
   if (activeView === "horarios") {
     return <HorariosEmptyView />;
+  }
+
+  if (activeView === "grupos") {
+    return (
+      <GruposView
+        renderDisponibilidad={(props) => <DisponibilidadEditor {...props} />}
+        renderMascaraEncuentro={(props) => <MascaraEncuentroModal {...props} />}
+      />
+    );
+  }
+
+  if (activeView === "asignaturas") {
+    return (
+      <AsignaturasView
+        renderDisponibilidad={(props) => <DisponibilidadEditor {...props} />}
+      />
+    );
+  }
+
+  if (activeView === "docentes") {
+    return (
+      <DocentesView
+        renderDisponibilidad={(props) => <DisponibilidadEditor {...props} />}
+      />
+    );
   }
 
   const copy = PLACEHOLDER_COPY[activeView];

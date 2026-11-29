@@ -2,7 +2,159 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://horarios-app.local/shared-types/schema.json",
   "title": "HorariosAppSharedTypes",
-  "description": "Fuente única de verdad de contratos JSON (se poblará en Fase 1 y Fase 3).",
+  "description": "Fuente única de verdad de contratos JSON compartidos entre React, Rust y Python.",
   "type": "object",
-  "$defs": {}
+  "$defs": {
+    "ContratoDocente": {
+      "type": "string",
+      "enum": ["PTC", "PA"]
+    },
+    "DisponibilidadEntidadTipo": {
+      "type": "string",
+      "enum": ["docente", "asignatura", "grupo"]
+    },
+    "DisponibilidadSlot": {
+      "type": "object",
+      "required": ["dia", "hora", "disponible"],
+      "additionalProperties": false,
+      "properties": {
+        "dia": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "hora": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "disponible": { "type": "boolean" }
+      }
+    },
+    "Grupo": {
+      "type": "object",
+      "required": ["id", "programa", "periodo", "letra", "carga_total", "num_encuentros"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "programa": { "type": "string", "minLength": 1 },
+        "periodo": { "type": "string", "minLength": 1 },
+        "letra": { "type": "string", "minLength": 1 },
+        "carga_total": { "type": "integer", "minimum": 0 },
+        "num_encuentros": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "GrupoInput": {
+      "type": "object",
+      "required": ["programa", "periodo", "letra"],
+      "additionalProperties": false,
+      "properties": {
+        "programa": { "type": "string", "minLength": 1 },
+        "periodo": { "type": "string", "minLength": 1 },
+        "letra": { "type": "string", "minLength": 1 }
+      }
+    },
+    "Asignatura": {
+      "type": "object",
+      "required": ["id", "nombre", "color", "periodos"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "nombre": { "type": "string", "minLength": 1 },
+        "color": { "type": "string" },
+        "periodos": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "AsignaturaInput": {
+      "type": "object",
+      "required": ["nombre", "periodos"],
+      "additionalProperties": false,
+      "properties": {
+        "nombre": { "type": "string", "minLength": 1 },
+        "color": { "type": ["string", "null"] },
+        "periodos": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "Docente": {
+      "type": "object",
+      "required": [
+        "id",
+        "nombre",
+        "contrato",
+        "color",
+        "carga_asignada",
+        "slots_disponibles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "nombre": { "type": "string", "minLength": 1 },
+        "contrato": { "$ref": "#/$defs/ContratoDocente" },
+        "correo": { "type": ["string", "null"] },
+        "color": { "type": "string" },
+        "comentarios": { "type": ["string", "null"] },
+        "carga_asignada": { "type": "integer", "minimum": 0 },
+        "slots_disponibles": { "type": "integer", "minimum": 0, "maximum": 40 }
+      }
+    },
+    "DocenteInput": {
+      "type": "object",
+      "required": ["nombre", "contrato"],
+      "additionalProperties": false,
+      "properties": {
+        "nombre": { "type": "string", "minLength": 1 },
+        "contrato": { "$ref": "#/$defs/ContratoDocente" },
+        "correo": { "type": ["string", "null"] },
+        "color": { "type": ["string", "null"] },
+        "comentarios": { "type": ["string", "null"] }
+      }
+    },
+    "Encuentro": {
+      "type": "object",
+      "required": [
+        "id",
+        "grupo_id",
+        "grupo_periodo",
+        "asignatura_id",
+        "asignatura_nombre",
+        "asignatura_color",
+        "asignatura_periodos",
+        "docente_id",
+        "docente_nombre",
+        "docente_color",
+        "horas_semanales",
+        "periodo_valido",
+        "slots_factibles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "grupo_id": { "type": "string" },
+        "grupo_periodo": { "type": "string" },
+        "asignatura_id": { "type": "string" },
+        "asignatura_nombre": { "type": "string" },
+        "asignatura_color": { "type": "string" },
+        "asignatura_periodos": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 }
+        },
+        "docente_id": { "type": "string" },
+        "docente_nombre": { "type": "string" },
+        "docente_color": { "type": "string" },
+        "horas_semanales": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "periodo_valido": { "type": "boolean" },
+        "slots_factibles": { "type": "integer", "minimum": 0, "maximum": 40 }
+      }
+    },
+    "EncuentroInput": {
+      "type": "object",
+      "required": ["grupo_id", "asignatura_id", "docente_id", "horas_semanales"],
+      "additionalProperties": false,
+      "properties": {
+        "grupo_id": { "type": "string" },
+        "asignatura_id": { "type": "string" },
+        "docente_id": { "type": "string" },
+        "horas_semanales": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "forzar_periodo": { "type": ["boolean", "null"] }
+      }
+    }
+  }
 }

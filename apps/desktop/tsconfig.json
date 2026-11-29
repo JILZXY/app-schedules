@@ -16,6 +16,6 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"],
+  "include": ["src", "../../packages/shared-types/types.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

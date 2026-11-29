@@ -1,1 +1,1 @@
-// Módulo reservado para comandos Tauri de Fase 1+.
+pub mod datos;
