@@ -246,6 +246,7 @@ export interface HorarioVersionResumen {
   solver_estado: string | null;
   gap: number | null;
   kpis: SolverKpis | null;
+  violaciones_blandas: SolverViolacionBlanda[];
   total_celdas: number;
 }
 

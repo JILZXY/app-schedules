@@ -254,6 +254,117 @@ class ModeloSolverTests(unittest.TestCase):
         parsed = json.loads(proc.stdout)
         self.assertEqual(parsed["estado"], "INFEASIBLE")
 
+    def test_siete_horas_prefiere_2_2_2_1_sobre_3_2_2(self) -> None:
+        data = {
+            "encuentros": [
+                {
+                    "id": "IT2iD.01.A-FUND",
+                    "grupo": "IT2iD.01.A",
+                    "asignatura": "Fundamentos Matemáticos",
+                    "docente": "Docente M",
+                    "horas": 7,
+                    "slots_permitidos": ALL_SLOTS,
+                }
+            ],
+            "fase1_time_limit_seconds": 10,
+            "time_limit_seconds": 10,
+        }
+        res, code = solver_cli.run_from_dict(data)
+        self.assertEqual(code, 0)
+        assert_hard_constraints(self, data, res)
+        self.assertEqual(res["kpis"]["sueltas_evitables"], 0)
+        # 6 de las 7 horas (85.7 %) en bloques de 2 h, sin bloques de 3 h
+        self.assertGreaterEqual(res["kpis"]["pct_bloques_2h"], 6 / 7 - 1e-4)
+        tipos_v = {v["tipo"] for v in res["violaciones_blandas"]}
+        self.assertNotIn("bloque_3h", tipos_v)
+        self.assertNotIn("bloque_4plus", tipos_v)
+
+    def test_huecos_en_extremos_no_se_penalizan(self) -> None:
+        # Solo permite horas 3..6 (deja vacías horas 1-2 y 7-8 en los extremos)
+        mid_slots = [[d, h] for d in range(1, 6) for h in range(3, 7)]
+        data = {
+            "encuentros": [
+                {
+                    "id": "G1-E1",
+                    "grupo": "IT2iD.01.A",
+                    "asignatura": "Física",
+                    "docente": "Docente P",
+                    "horas": 4,
+                    "slots_permitidos": mid_slots,
+                }
+            ],
+            "fase1_time_limit_seconds": 10,
+            "time_limit_seconds": 10,
+        }
+        res, code = solver_cli.run_from_dict(data)
+        self.assertEqual(code, 0)
+        assert_hard_constraints(self, data, res)
+        self.assertEqual(res["kpis"]["huecos_grupo"], 0.0)
+        self.assertEqual(res["kpis"]["huecos_docente"], 0.0)
+
+    def test_bloque_2h_es_blando_con_disponibilidad_fragmentada(self) -> None:
+        # Slots impares en lunes y martes: imposible formar bloques de 2 h, debe seguir siendo válido
+        fragmented = [[1, 1], [1, 3], [1, 5], [2, 1], [2, 3]]
+        data = {
+            "encuentros": [
+                {
+                    "id": "IT2iD.01.A-FRAG",
+                    "grupo": "IT2iD.01.A",
+                    "asignatura": "Taller Fragmentado",
+                    "docente": "Docente Frag",
+                    "horas": 4,
+                    "slots_permitidos": fragmented,
+                }
+            ],
+            "fase1_time_limit_seconds": 10,
+            "time_limit_seconds": 10,
+        }
+        res, code = solver_cli.run_from_dict(data)
+        self.assertEqual(code, 0)
+        assert_hard_constraints(self, data, res)
+        self.assertEqual(res["kpis"]["pct_bloques_2h"], 0.0)
+        self.assertEqual(res["kpis"]["sueltas_evitables"], 4)
+        self.assertTrue(
+            any(
+                v["encuentro"] == "IT2iD.01.A-FRAG" and "máscara F_e" in v["detalle"]
+                for v in res["violaciones_blandas"]
+            )
+        )
+
+    def test_nueve_grupos_completos_cumplen_metas_85_y_1_hueco(self) -> None:
+        full_groups = [
+            f"IT2iD.{per}.{let}"
+            for per in ("01", "04", "07")
+            for let in ("A", "B", "C")
+        ]
+        cargas = [7, 6, 6, 5, 4, 4, 3]  # 35 h por grupo
+        encuentros = []
+        doc_idx = 0
+        for g in full_groups:
+            for j, h in enumerate(cargas):
+                doc_id = f"Docente_{(doc_idx % 15) + 1:02d}"
+                doc_idx += 1
+                encuentros.append({
+                    "id": f"{g}-M{j + 1}",
+                    "grupo": g,
+                    "asignatura": f"Materia_{j + 1}",
+                    "docente": doc_id,
+                    "horas": h,
+                    "slots_permitidos": ALL_SLOTS,
+                })
+        data = {
+            "encuentros": encuentros,
+            "fase1_time_limit_seconds": 30,
+            "time_limit_seconds": 25,
+        }
+        res, code = solver_cli.run_from_dict(data)
+        self.assertEqual(code, 0, res["conflictos"])
+        assert_hard_constraints(self, data, res)
+        self.assertGreaterEqual(res["kpis"]["pct_bloques_2h"], 0.85)
+        self.assertLessEqual(res["kpis"]["huecos_grupo"], 1.0)
+        self.assertEqual(res["kpis"]["sueltas_evitables"], 0)
+        self.assertEqual(res["kpis"]["dias_vacios_grupos_completos"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

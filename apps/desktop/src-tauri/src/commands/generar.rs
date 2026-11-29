@@ -112,6 +112,7 @@ pub struct HorarioVersionResumen {
     pub solver_estado: Option<String>,
     pub gap: Option<f64>,
     pub kpis: Option<SolverKpis>,
+    pub violaciones_blandas: Vec<SolverViolacionBlanda>,
     pub total_celdas: i32,
 }
 
@@ -411,6 +412,7 @@ pub fn save_generated_version_db(
         solver_estado: Some(solver_output.estado.clone()),
         gap: Some(solver_output.gap),
         kpis: solver_output.kpis.clone(),
+        violaciones_blandas: solver_output.violaciones_blandas.clone(),
         total_celdas: solver_output.celdas.len() as i32,
     })
 }
@@ -418,7 +420,7 @@ pub fn save_generated_version_db(
 pub fn list_versiones_db(conn: &Connection) -> Result<Vec<HorarioVersionResumen>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT v.id, v.nombre, v.estado, v.creada_en, v.solver_estado, v.gap, v.kpis_json,
+            "SELECT v.id, v.nombre, v.estado, v.creada_en, v.solver_estado, v.gap, v.kpis_json, v.violaciones_json,
                     (SELECT COUNT(*) FROM celdas c WHERE c.version_id = v.id) AS total_celdas
              FROM horario_versiones v
              ORDER BY v.rowid DESC",
@@ -431,6 +433,11 @@ pub fn list_versiones_db(conn: &Connection) -> Result<Vec<HorarioVersionResumen>
             let kpis = kpis_raw
                 .as_deref()
                 .and_then(|s| serde_json::from_str::<Option<SolverKpis>>(s).ok().flatten());
+            let viol_raw: Option<String> = r.get(7)?;
+            let violaciones_blandas = viol_raw
+                .as_deref()
+                .and_then(|s| serde_json::from_str::<Vec<SolverViolacionBlanda>>(s).ok())
+                .unwrap_or_default();
             Ok(HorarioVersionResumen {
                 id: r.get(0)?,
                 nombre: r.get(1)?,
@@ -439,7 +446,8 @@ pub fn list_versiones_db(conn: &Connection) -> Result<Vec<HorarioVersionResumen>
                 solver_estado: r.get(4)?,
                 gap: r.get(5)?,
                 kpis,
-                total_celdas: r.get(7)?,
+                violaciones_blandas,
+                total_celdas: r.get(8)?,
             })
         })
         .map_err(|e| e.to_string())?;

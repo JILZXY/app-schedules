@@ -506,7 +506,7 @@
     },
     "HorarioVersionResumen": {
       "type": "object",
-      "required": ["id", "nombre", "estado", "creada_en", "total_celdas"],
+      "required": ["id", "nombre", "estado", "creada_en", "total_celdas", "violaciones_blandas"],
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string" },
@@ -516,6 +516,10 @@
         "solver_estado": { "type": ["string", "null"] },
         "gap": { "type": ["number", "null"] },
         "kpis": { "oneOf": [{ "$ref": "#/$defs/SolverKpis" }, { "type": "null" }] },
+        "violaciones_blandas": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SolverViolacionBlanda" }
+        },
         "total_celdas": { "type": "integer", "minimum": 0 }
       }
     },

@@ -144,9 +144,40 @@ def construir_hint_voraz(
     return assigned
 
 
+def _count_available_pairs(slots: set[tuple[int, int]]) -> int:
+    """Cuenta pares consecutivos máximos disjuntos de 2 h disponibles en F_e."""
+    total_pairs = 0
+    for dia in range(1, 6):
+        hours = sorted(h for d, h in slots if d == dia)
+        idx = 0
+        while idx + 1 < len(hours):
+            if hours[idx + 1] == hours[idx] + 1:
+                total_pairs += 1
+                idx += 2
+            else:
+                idx += 1
+    return total_pairs
+
+
+def _explain_block_cause(enc_id: str, h_e: int, effective_slots: dict[str, set[tuple[int, int]]]) -> str:
+    slots = effective_slots.get(enc_id, set())
+    max_pairs = _count_available_pairs(slots)
+    needed_pairs = h_e // 2
+    if max_pairs < needed_pairs:
+        return (
+            f"Causa: su máscara F_e ({len(slots)} slots) solo permite {max_pairs} par(es) "
+            f"consecutivos de 2 h de los {needed_pairs} necesarios."
+        )
+    return (
+        "Causa: competencia de horario con otros encuentros del mismo grupo o docente "
+        "dentro del límite de tiempo."
+    )
+
+
 def _calcular_kpis_y_violaciones(
     encuentros: list[dict[str, Any]],
     celdas: list[dict[str, Any]],
+    effective_slots: dict[str, set[tuple[int, int]]] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     enc_slots: dict[str, dict[int, set[int]]] = defaultdict(lambda: defaultdict(set))
     grp_slots: dict[str, dict[int, set[int]]] = defaultdict(lambda: defaultdict(set))
@@ -186,28 +217,43 @@ def _calcular_kpis_y_violaciones(
                     elif run_len == 1:
                         singles_enc += 1
                     elif run_len == 3:
+                        cause = (
+                            f" {_explain_block_cause(enc_id, h_e, effective_slots)}"
+                            if effective_slots is not None
+                            else ""
+                        )
                         violaciones.append({
                             "tipo": "bloque_3h",
                             "encuentro": enc_id,
                             "grupo": str(enc["grupo"]),
                             "docente": str(enc["docente"]),
                             "dia": dia,
-                            "detalle": f"{enc['grupo']} · {enc['asignatura']}: bloque de 3 h el día {dia}.",
+                            "detalle": f"{enc['grupo']} · {enc['asignatura']} ({enc['docente']}): bloque de 3 h el día {dia}.{cause}",
                         })
                     else:
+                        cause = (
+                            f" {_explain_block_cause(enc_id, h_e, effective_slots)}"
+                            if effective_slots is not None
+                            else ""
+                        )
                         violaciones.append({
                             "tipo": "bloque_4plus",
                             "encuentro": enc_id,
                             "grupo": str(enc["grupo"]),
                             "docente": str(enc["docente"]),
                             "dia": dia,
-                            "detalle": f"{enc['grupo']} · {enc['asignatura']}: bloque de {run_len} h el día {dia}.",
+                            "detalle": f"{enc['grupo']} · {enc['asignatura']} ({enc['docente']}): bloque de {run_len} h el día {dia}.{cause}",
                         })
                     run_len = 1
 
         evitable = max(0, singles_enc - (h_e % 2))
         sueltas_evitables += evitable
         if evitable > 0:
+            cause = (
+                f" {_explain_block_cause(enc_id, h_e, effective_slots)}"
+                if effective_slots is not None
+                else ""
+            )
             violaciones.append({
                 "tipo": "hora_suelta_evitable",
                 "encuentro": enc_id,
@@ -215,8 +261,8 @@ def _calcular_kpis_y_violaciones(
                 "docente": str(enc["docente"]),
                 "dia": None,
                 "detalle": (
-                    f"{enc['grupo']} · {enc['asignatura']}: {evitable} hora(s) suelta(s) evitable(s) "
-                    f"({singles_enc} sueltas totales, mínimo teórico {h_e % 2})."
+                    f"{enc['grupo']} · {enc['asignatura']} ({enc['docente']}): {evitable} hora(s) suelta(s) evitable(s) "
+                    f"({singles_enc} sueltas totales, mínimo teórico {h_e % 2}).{cause}"
                 ),
             })
 
@@ -510,14 +556,15 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
     if w_bal > 0:
         for idx_g, (grupo, encs_g) in enumerate(sorted(enc_by_grupo.items())):
             total_g = sum(int(e["horas"]) for e in encs_g)
-            target_g = round(total_g / 5)
+            target_floor = total_g // 5
+            target_ceil = (total_g + 4) // 5
             is_full_group = total_g >= 25
             for dia in range(1, 6):
                 load_g = sum(o_occ[grupo][dia][h] for h in range(1, 9))
                 dev_p = model.NewIntVar(0, 8, f"bgp_{idx_g}_{dia}")
                 dev_n = model.NewIntVar(0, 8, f"bgn_{idx_g}_{dia}")
-                model.Add(dev_p >= load_g - target_g)
-                model.Add(dev_n >= target_g - load_g)
+                model.Add(dev_p >= load_g - target_ceil)
+                model.Add(dev_n >= target_floor - load_g)
                 obj_terms.append(w_bal * (dev_p + dev_n))
 
                 if is_full_group:
@@ -528,13 +575,14 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
     if w_bal_doc > 0:
         for idx_d, (docente, encs_d) in enumerate(sorted(enc_by_docente.items())):
             total_d = sum(int(e["horas"]) for e in encs_d)
-            target_d = round(total_d / 5)
+            target_floor = total_d // 5
+            target_ceil = (total_d + 4) // 5
             for dia in range(1, 6):
                 load_d = sum(p_occ[docente][dia][h] for h in range(1, 9))
                 dev_p = model.NewIntVar(0, 8, f"bdp_{idx_d}_{dia}")
                 dev_n = model.NewIntVar(0, 8, f"bdn_{idx_d}_{dia}")
-                model.Add(dev_p >= load_d - target_d)
-                model.Add(dev_n >= target_d - load_d)
+                model.Add(dev_p >= load_d - target_ceil)
+                model.Add(dev_n >= target_floor - load_d)
                 obj_terms.append(w_bal_doc * (dev_p + dev_n))
 
     if obj_terms:
@@ -576,7 +624,7 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
         estado = "FEASIBLE"
         gap = 1.0
 
-    kpis, violaciones = _calcular_kpis_y_violaciones(encuentros, celdas)
+    kpis, violaciones = _calcular_kpis_y_violaciones(encuentros, celdas, effective_slots)
     elapsed = round(time.perf_counter() - start_ts, 3)
 
     return {

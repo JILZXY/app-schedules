@@ -7,11 +7,14 @@ import {
   History,
   Play,
 } from "lucide-react";
+import { useAppStore } from "../../app/store";
 import { Button } from "../../components/ui/Button";
 import { generarHorario, listVersionesHorario } from "../../lib/tauri";
 import type { GenerarResult, HorarioVersionResumen } from "../../lib/types";
 
 export function GenerarView() {
+  const setActiveView = useAppStore((s) => s.setActiveView);
+  const setSelectedVersionId = useAppStore((s) => s.setSelectedVersionId);
   const [nombreVersion, setNombreVersion] = useState("");
   const [fase1Limit, setFase1Limit] = useState(30);
   const [fase2Limit, setFase2Limit] = useState(180);
@@ -60,6 +63,7 @@ export function GenerarView() {
       });
       setResult(res);
       if (res.version) {
+        setSelectedVersionId(res.version.id);
         setNombreVersion("");
         await loadVersiones();
       }
@@ -267,6 +271,18 @@ export function GenerarView() {
                 {solverOut.tiempo_segundos.toFixed(2)} s ·{" "}
                 {solverOut.celdas.length} celdas
               </span>
+              {result?.version && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    setSelectedVersionId(result.version!.id);
+                    setActiveView("horarios");
+                  }}
+                >
+                  Ver en Horarios
+                </Button>
+              )}
             </div>
 
             {solverOut.kpis && (
