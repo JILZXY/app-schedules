@@ -1,6 +1,8 @@
 export type {
   Asignatura,
   AsignaturaInput,
+  BloqueoCelda,
+  BloqueoTipo,
   CeldaVersion,
   ContratoDocente,
   DisponibilidadEntidadTipo,
@@ -13,6 +15,7 @@ export type {
   GenerarResult,
   Grupo,
   GrupoInput,
+  HorarioContextoVersion,
   HorarioVersionResumen,
   ImportEntityStats,
   ImportErrorFila,

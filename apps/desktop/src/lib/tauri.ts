@@ -3,6 +3,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type {
   Asignatura,
   AsignaturaInput,
+  BloqueoTipo,
   CeldaVersion,
   DisponibilidadEntidadTipo,
   DisponibilidadSlot,
@@ -14,6 +15,7 @@ import type {
   GenerarResult,
   Grupo,
   GrupoInput,
+  HorarioContextoVersion,
   HorarioVersionResumen,
   ImportExecuteReport,
   ImportPreviewResult,
@@ -232,4 +234,101 @@ export function listVersionesHorario(): Promise<HorarioVersionResumen[]> {
 
 export function getCeldasVersion(versionId: string): Promise<CeldaVersion[]> {
   return invokeCommand<CeldaVersion[]>("get_celdas_version", { versionId });
+}
+
+// Edición estilo aSc y versiones
+export function getHorarioVersion(
+  versionId: string,
+): Promise<HorarioContextoVersion> {
+  return invokeCommand<HorarioContextoVersion>("get_horario_version", {
+    versionId,
+  });
+}
+
+export function crearBorradorVacio(
+  nombre?: string | null,
+): Promise<HorarioVersionResumen> {
+  return invokeCommand<HorarioVersionResumen>("crear_borrador_vacio", {
+    nombre: nombre ?? null,
+  });
+}
+
+export function colocarCelda(
+  versionId: string,
+  encuentroId: string,
+  dia: number,
+  hora: number,
+): Promise<HorarioContextoVersion> {
+  return invokeCommand<HorarioContextoVersion>("colocar_celda", {
+    versionId,
+    encuentroId,
+    dia,
+    hora,
+  });
+}
+
+export function moverCelda(
+  versionId: string,
+  encuentroId: string,
+  fromDia: number,
+  fromHora: number,
+  toDia: number,
+  toHora: number,
+): Promise<HorarioContextoVersion> {
+  return invokeCommand<HorarioContextoVersion>("mover_celda", {
+    versionId,
+    encuentroId,
+    fromDia,
+    fromHora,
+    toDia,
+    toHora,
+  });
+}
+
+export function quitarCelda(
+  versionId: string,
+  encuentroId: string,
+  dia: number,
+  hora: number,
+): Promise<HorarioContextoVersion> {
+  return invokeCommand<HorarioContextoVersion>("quitar_celda", {
+    versionId,
+    encuentroId,
+    dia,
+    hora,
+  });
+}
+
+export function setBloqueoCelda(
+  versionId: string,
+  encuentroId: string,
+  dia: number,
+  hora: number,
+  tipo: BloqueoTipo | null,
+): Promise<HorarioContextoVersion> {
+  return invokeCommand<HorarioContextoVersion>("set_bloqueo_celda", {
+    versionId,
+    encuentroId,
+    dia,
+    hora,
+    tipo,
+  });
+}
+
+export function publicarVersion(
+  versionId: string,
+): Promise<HorarioVersionResumen> {
+  return invokeCommand<HorarioVersionResumen>("publicar_version", {
+    versionId,
+  });
+}
+
+export function restaurarVersion(
+  versionId: string,
+  nombreNuevo?: string | null,
+): Promise<HorarioVersionResumen> {
+  return invokeCommand<HorarioVersionResumen>("restaurar_version", {
+    versionId,
+    nombreNuevo: nombreNuevo ?? null,
+  });
 }
