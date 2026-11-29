@@ -8,6 +8,7 @@ import {
   MascaraEncuentroModal,
 } from "../features/disponibilidad";
 import { ImportarView } from "../features/importar";
+import { GenerarView } from "../features/generar";
 import { useAppStore, type NavSection } from "./store";
 
 const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"] as const;
@@ -24,18 +25,13 @@ const HORAS = [
 ] as const;
 
 const PLACEHOLDER_COPY: Record<
-  Extract<NavSection, "inicio" | "generar">,
+  Extract<NavSection, "inicio">,
   { titulo: string; detalle: string }
 > = {
   inicio: {
     titulo: "Inicio",
     detalle:
       "Panel de KPIs de calidad (% en bloques de 2 h, huecos internos, horas sueltas) disponible en Fase 4.",
-  },
-  generar: {
-    titulo: "Generar horario",
-    detalle:
-      "Ejecución local del solver OR-Tools CP-SAT disponible en Fase 3.",
   },
 };
 
@@ -144,6 +140,10 @@ export function AppRouter() {
 
   if (activeView === "importar") {
     return <ImportarView />;
+  }
+
+  if (activeView === "generar") {
+    return <GenerarView />;
   }
 
   const copy = PLACEHOLDER_COPY[activeView];

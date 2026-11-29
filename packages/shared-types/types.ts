@@ -148,3 +148,121 @@ export interface ImportExecuteReport {
   docentes_pendientes: string[];
   advertencias: string[];
 }
+
+export type SolverSlot = [number, number];
+
+export interface SolverEncuentroInput {
+  id: string;
+  grupo: string;
+  asignatura: string;
+  docente: string;
+  horas: number;
+  slots_permitidos: SolverSlot[];
+}
+
+export interface SolverPesos {
+  bloque_1h?: number;
+  bloque_3h?: number;
+  bloque_4plus?: number;
+  hueco?: number;
+  hueco_docente?: number;
+  balance?: number;
+  balance_docente?: number;
+}
+
+export interface SolverPin {
+  encuentro: string;
+  dia: number;
+  hora: number;
+}
+
+export interface SolverInput {
+  encuentros: SolverEncuentroInput[];
+  docentes_disponibilidad?: Record<string, SolverSlot[]>;
+  pesos?: SolverPesos;
+  pins?: SolverPin[];
+  prohibidos?: SolverPin[];
+  fase1_time_limit_seconds?: number;
+  time_limit_seconds?: number;
+}
+
+export type SolverEstado = "OPTIMAL" | "FEASIBLE" | "INFEASIBLE" | "ERROR";
+
+export interface SolverCelda {
+  encuentro: string;
+  dia: number;
+  hora: number;
+}
+
+export interface SolverConflicto {
+  tipo: string;
+  entidad: string;
+  detalle: string;
+  requerido?: number | null;
+  disponible?: number | null;
+  faltante?: number | null;
+}
+
+export interface SolverKpis {
+  pct_bloques_2h: number;
+  huecos_grupo: number;
+  huecos_docente: number;
+  sueltas_evitables: number;
+  dias_vacios_grupos_completos: number;
+  total_horas: number;
+}
+
+export interface SolverViolacionBlanda {
+  tipo: string;
+  encuentro?: string | null;
+  grupo?: string | null;
+  docente?: string | null;
+  dia?: number | null;
+  detalle: string;
+}
+
+export interface SolverOutput {
+  estado: SolverEstado;
+  gap: number;
+  tiempo_segundos: number;
+  celdas: SolverCelda[];
+  kpis: SolverKpis | null;
+  violaciones_blandas: SolverViolacionBlanda[];
+  conflictos: SolverConflicto[];
+}
+
+export interface GenerarParams {
+  nombre_version?: string | null;
+  fase1_time_limit_seconds?: number | null;
+  time_limit_seconds?: number | null;
+  pesos?: SolverPesos | null;
+}
+
+export interface HorarioVersionResumen {
+  id: string;
+  nombre: string;
+  estado: "borrador" | "publicada" | "archivada";
+  creada_en: string;
+  solver_estado: string | null;
+  gap: number | null;
+  kpis: SolverKpis | null;
+  total_celdas: number;
+}
+
+export interface GenerarResult {
+  version: HorarioVersionResumen | null;
+  solver_output: SolverOutput;
+}
+
+export interface CeldaVersion {
+  encuentro_id: string;
+  grupo_id: string;
+  asignatura_id: string;
+  asignatura_nombre: string;
+  asignatura_color: string;
+  docente_id: string;
+  docente_nombre: string;
+  docente_color: string;
+  dia: number;
+  hora: number;
+}

@@ -1,0 +1,1 @@
+export { GenerarView } from "./GenerarView";

@@ -7,4 +7,7 @@ apps/desktop/src-tauri/target/
 __pycache__/
 *.pyc
 solver/.venv/
+solver/dist/
+solver/build/
+solver/*.spec
 .DS_Store

@@ -323,6 +323,210 @@
           "items": { "type": "string" }
         }
       }
+    },
+    "SolverSlot": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 1, "maximum": 5 },
+        { "type": "integer", "minimum": 1, "maximum": 8 }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "SolverEncuentroInput": {
+      "type": "object",
+      "required": ["id", "grupo", "asignatura", "docente", "horas", "slots_permitidos"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "grupo": { "type": "string", "minLength": 1 },
+        "asignatura": { "type": "string", "minLength": 1 },
+        "docente": { "type": "string", "minLength": 1 },
+        "horas": { "type": "integer", "minimum": 1, "maximum": 40 },
+        "slots_permitidos": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SolverSlot" }
+        }
+      }
+    },
+    "SolverPesos": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bloque_1h": { "type": "integer", "minimum": 0, "default": 1000 },
+        "bloque_3h": { "type": "integer", "minimum": 0, "default": 300 },
+        "bloque_4plus": { "type": "integer", "minimum": 0, "default": 500 },
+        "hueco": { "type": "integer", "minimum": 0, "default": 100 },
+        "hueco_docente": { "type": "integer", "minimum": 0, "default": 30 },
+        "balance": { "type": "integer", "minimum": 0, "default": 20 },
+        "balance_docente": { "type": "integer", "minimum": 0, "default": 5 }
+      }
+    },
+    "SolverPin": {
+      "type": "object",
+      "required": ["encuentro", "dia", "hora"],
+      "additionalProperties": false,
+      "properties": {
+        "encuentro": { "type": "string", "minLength": 1 },
+        "dia": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "hora": { "type": "integer", "minimum": 1, "maximum": 8 }
+      }
+    },
+    "SolverInput": {
+      "type": "object",
+      "required": ["encuentros"],
+      "additionalProperties": false,
+      "properties": {
+        "encuentros": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SolverEncuentroInput" }
+        },
+        "docentes_disponibilidad": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/SolverSlot" }
+          }
+        },
+        "pesos": { "$ref": "#/$defs/SolverPesos" },
+        "pins": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SolverPin" }
+        },
+        "prohibidos": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SolverPin" }
+        },
+        "fase1_time_limit_seconds": { "type": "integer", "minimum": 5, "maximum": 180, "default": 30 },
+        "time_limit_seconds": { "type": "integer", "minimum": 10, "maximum": 600, "default": 180 }
+      }
+    },
+    "SolverEstado": {
+      "type": "string",
+      "enum": ["OPTIMAL", "FEASIBLE", "INFEASIBLE", "ERROR"]
+    },
+    "SolverCelda": {
+      "type": "object",
+      "required": ["encuentro", "dia", "hora"],
+      "additionalProperties": false,
+      "properties": {
+        "encuentro": { "type": "string" },
+        "dia": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "hora": { "type": "integer", "minimum": 1, "maximum": 8 }
+      }
+    },
+    "SolverConflicto": {
+      "type": "object",
+      "required": ["tipo", "entidad", "detalle"],
+      "additionalProperties": false,
+      "properties": {
+        "tipo": { "type": "string" },
+        "entidad": { "type": "string" },
+        "detalle": { "type": "string" },
+        "requerido": { "type": ["integer", "null"] },
+        "disponible": { "type": ["integer", "null"] },
+        "faltante": { "type": ["integer", "null"] }
+      }
+    },
+    "SolverKpis": {
+      "type": "object",
+      "required": [
+        "pct_bloques_2h",
+        "huecos_grupo",
+        "huecos_docente",
+        "sueltas_evitables",
+        "dias_vacios_grupos_completos",
+        "total_horas"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pct_bloques_2h": { "type": "number", "minimum": 0, "maximum": 1 },
+        "huecos_grupo": { "type": "number", "minimum": 0 },
+        "huecos_docente": { "type": "number", "minimum": 0 },
+        "sueltas_evitables": { "type": "integer", "minimum": 0 },
+        "dias_vacios_grupos_completos": { "type": "integer", "minimum": 0 },
+        "total_horas": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "SolverViolacionBlanda": {
+      "type": "object",
+      "required": ["tipo", "detalle"],
+      "additionalProperties": false,
+      "properties": {
+        "tipo": { "type": "string" },
+        "encuentro": { "type": ["string", "null"] },
+        "grupo": { "type": ["string", "null"] },
+        "docente": { "type": ["string", "null"] },
+        "dia": { "type": ["integer", "null"] },
+        "detalle": { "type": "string" }
+      }
+    },
+    "SolverOutput": {
+      "type": "object",
+      "required": [
+        "estado",
+        "gap",
+        "tiempo_segundos",
+        "celdas",
+        "kpis",
+        "violaciones_blandas",
+        "conflictos"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "estado": { "$ref": "#/$defs/SolverEstado" },
+        "gap": { "type": "number", "minimum": 0 },
+        "tiempo_segundos": { "type": "number", "minimum": 0 },
+        "celdas": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SolverCelda" }
+        },
+        "kpis": {
+          "oneOf": [{ "$ref": "#/$defs/SolverKpis" }, { "type": "null" }]
+        },
+        "violaciones_blandas": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SolverViolacionBlanda" }
+        },
+        "conflictos": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SolverConflicto" }
+        }
+      }
+    },
+    "GenerarParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nombre_version": { "type": ["string", "null"] },
+        "fase1_time_limit_seconds": { "type": ["integer", "null"] },
+        "time_limit_seconds": { "type": ["integer", "null"] },
+        "pesos": { "oneOf": [{ "$ref": "#/$defs/SolverPesos" }, { "type": "null" }] }
+      }
+    },
+    "HorarioVersionResumen": {
+      "type": "object",
+      "required": ["id", "nombre", "estado", "creada_en", "total_celdas"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "nombre": { "type": "string" },
+        "estado": { "type": "string", "enum": ["borrador", "publicada", "archivada"] },
+        "creada_en": { "type": "string" },
+        "solver_estado": { "type": ["string", "null"] },
+        "gap": { "type": ["number", "null"] },
+        "kpis": { "oneOf": [{ "$ref": "#/$defs/SolverKpis" }, { "type": "null" }] },
+        "total_celdas": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "GenerarResult": {
+      "type": "object",
+      "required": ["version", "solver_output"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "oneOf": [{ "$ref": "#/$defs/HorarioVersionResumen" }, { "type": "null" }] },
+        "solver_output": { "$ref": "#/$defs/SolverOutput" }
+      }
     }
   }
 }

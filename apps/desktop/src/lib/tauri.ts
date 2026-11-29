@@ -3,14 +3,18 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type {
   Asignatura,
   AsignaturaInput,
+  CeldaVersion,
   DisponibilidadEntidadTipo,
   DisponibilidadSlot,
   Docente,
   DocenteInput,
   Encuentro,
   EncuentroInput,
+  GenerarParams,
+  GenerarResult,
   Grupo,
   GrupoInput,
+  HorarioVersionResumen,
   ImportExecuteReport,
   ImportPreviewResult,
   ImportTipo,
@@ -213,4 +217,19 @@ export function generarPlantillaImportacion(
     formato,
     rutaDestino,
   });
+}
+
+// Generación de horarios (CP-SAT)
+export function generarHorario(params?: GenerarParams): Promise<GenerarResult> {
+  return invokeCommand<GenerarResult>("generar_horario", {
+    params: params ?? {},
+  });
+}
+
+export function listVersionesHorario(): Promise<HorarioVersionResumen[]> {
+  return invokeCommand<HorarioVersionResumen[]>("list_versiones_horario");
+}
+
+export function getCeldasVersion(versionId: string): Promise<CeldaVersion[]> {
+  return invokeCommand<CeldaVersion[]>("get_celdas_version", { versionId });
 }

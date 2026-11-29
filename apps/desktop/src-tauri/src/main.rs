@@ -3,6 +3,7 @@
 mod commands;
 mod db;
 mod files;
+mod solver_runner;
 
 use tauri::Manager;
 
@@ -39,6 +40,9 @@ fn main() {
             commands::importar::preview_importacion,
             commands::importar::ejecutar_importacion,
             commands::importar::generar_plantilla_importacion,
+            commands::generar::generar_horario,
+            commands::generar::list_versiones_horario,
+            commands::generar::get_celdas_version,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación Horarios");
