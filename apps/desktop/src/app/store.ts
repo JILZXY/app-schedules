@@ -7,7 +7,8 @@ export type NavSection =
   | "asignaturas"
   | "docentes"
   | "importar"
-  | "generar";
+  | "generar"
+  | "exportar";
 
 interface AppState {
   activeView: NavSection;

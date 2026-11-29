@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import {
   BookOpen,
   CalendarDays,
+  Download,
   GraduationCap,
   Home,
   Play,
@@ -23,6 +24,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { id: "docentes", label: "Docentes", icon: Users },
   { id: "importar", label: "Importar", icon: Upload },
   { id: "generar", label: "Generar", icon: Play },
+  { id: "exportar", label: "Exportar", icon: Download },
 ];
 
 export function App() {

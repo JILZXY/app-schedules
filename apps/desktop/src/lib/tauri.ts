@@ -11,6 +11,9 @@ import type {
   DocenteInput,
   Encuentro,
   EncuentroInput,
+  ExportFormato,
+  ExportRequest,
+  ExportResult,
   GenerarParams,
   GenerarResult,
   Grupo,
@@ -331,4 +334,20 @@ export function restaurarVersion(
     versionId,
     nombreNuevo: nombreNuevo ?? null,
   });
+}
+
+export function pickExportFile(
+  defaultName: string,
+  formato: ExportFormato,
+): Promise<string | null> {
+  return invokeCommand<string | null>("pick_export_file", {
+    defaultName,
+    formato,
+  });
+}
+
+export function exportarHorario(
+  request: ExportRequest,
+): Promise<ExportResult> {
+  return invokeCommand<ExportResult>("exportar_horario", { request });
 }

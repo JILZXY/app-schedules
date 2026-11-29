@@ -3,10 +3,8 @@ import {
   DocentesView,
   GruposView,
 } from "../features/datos";
-import {
-  DisponibilidadEditor,
-  MascaraEncuentroModal,
-} from "../features/disponibilidad";
+import { DisponibilidadEditor, MascaraEncuentroModal } from "../features/disponibilidad";
+import { ExportarView } from "../features/exportar";
 import { GenerarView } from "../features/generar";
 import { HorariosView } from "../features/horarios";
 import { ImportarView } from "../features/importar";
@@ -51,6 +49,10 @@ export function AppRouter() {
 
   if (activeView === "importar") {
     return <ImportarView />;
+  }
+
+  if (activeView === "exportar") {
+    return <ExportarView />;
   }
 
   return <GenerarView />;
