@@ -22,6 +22,7 @@ pub struct SolverPesos {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct GenerarParams {
     pub nombre_version: Option<String>,
+    pub source_version_id: Option<String>,
     pub fase1_time_limit_seconds: Option<i32>,
     pub time_limit_seconds: Option<i32>,
     pub pesos: Option<SolverPesos>,
@@ -136,7 +137,7 @@ pub struct CeldaVersion {
     pub hora: i32,
 }
 
-fn load_availability_set(
+pub(crate) fn load_availability_set(
     conn: &Connection,
     entidad_tipo: &str,
     entidad_id: &str,
@@ -278,14 +279,22 @@ pub fn build_solver_input_from_db(
         );
     }
 
-    // Cargar pins y prohibidos activos (de la última versión borrador o globales)
-    let latest_draft: Option<String> = conn
-        .query_row(
-            "SELECT id FROM horario_versiones WHERE estado = 'borrador' ORDER BY creada_en DESC LIMIT 1",
-            [],
-            |r| r.get(0),
-        )
-        .ok();
+    // Cargar pins y prohibidos activos (desde source_version_id o del último borrador + globales)
+    let target_source: Option<String> = match params
+        .source_version_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(id) => Some(id.to_string()),
+        None => conn
+            .query_row(
+                "SELECT id FROM horario_versiones WHERE estado = 'borrador' ORDER BY rowid DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .ok(),
+    };
 
     let mut pins = Vec::new();
     let mut prohibidos = Vec::new();
@@ -297,7 +306,7 @@ pub fn build_solver_input_from_db(
         )
         .map_err(|e| e.to_string())?;
     let b_rows = b_stmt
-        .query_map(params![latest_draft], |r| {
+        .query_map(params![target_source], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, i32>(1)?,
@@ -390,6 +399,31 @@ pub fn save_generated_version_db(
             .map_err(|e| e.to_string())?;
         for cell in &solver_output.celdas {
             stmt.execute(params![&version_id, &cell.encuentro, cell.dia, cell.hora])
+                .map_err(|e| e.to_string())?;
+        }
+    }
+
+    {
+        let mut b_stmt = tx
+            .prepare(
+                "INSERT OR IGNORE INTO bloqueos_celda (version_id, encuentro_id, dia, hora, tipo)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )
+            .map_err(|e| e.to_string())?;
+        for pin in &solver_input.pins {
+            b_stmt
+                .execute(params![&version_id, &pin.encuentro, pin.dia, pin.hora, "pin"])
+                .map_err(|e| e.to_string())?;
+        }
+        for proh in &solver_input.prohibidos {
+            b_stmt
+                .execute(params![
+                    &version_id,
+                    &proh.encuentro,
+                    proh.dia,
+                    proh.hora,
+                    "prohibido"
+                ])
                 .map_err(|e| e.to_string())?;
         }
     }

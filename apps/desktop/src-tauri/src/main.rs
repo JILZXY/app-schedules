@@ -43,6 +43,14 @@ fn main() {
             commands::generar::generar_horario,
             commands::generar::list_versiones_horario,
             commands::generar::get_celdas_version,
+            commands::horarios::get_horario_version,
+            commands::horarios::crear_borrador_vacio,
+            commands::horarios::colocar_celda,
+            commands::horarios::mover_celda,
+            commands::horarios::quitar_celda,
+            commands::horarios::set_bloqueo_celda,
+            commands::horarios::publicar_version,
+            commands::horarios::restaurar_version,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación Horarios");

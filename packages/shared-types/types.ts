@@ -233,9 +233,21 @@ export interface SolverOutput {
 
 export interface GenerarParams {
   nombre_version?: string | null;
+  source_version_id?: string | null;
   fase1_time_limit_seconds?: number | null;
   time_limit_seconds?: number | null;
   pesos?: SolverPesos | null;
+}
+
+export type BloqueoTipo = "pin" | "prohibido";
+
+export interface BloqueoCelda {
+  id: number;
+  version_id: string | null;
+  encuentro_id: string;
+  dia: number;
+  hora: number;
+  tipo: BloqueoTipo;
 }
 
 export interface HorarioVersionResumen {
@@ -266,4 +278,12 @@ export interface CeldaVersion {
   docente_color: string;
   dia: number;
   hora: number;
+}
+
+export interface HorarioContextoVersion {
+  version: HorarioVersionResumen;
+  celdas: CeldaVersion[];
+  bloqueos: BloqueoCelda[];
+  mascaras_fe: Record<string, SolverSlot[]>;
+  encuentros: Encuentro[];
 }
