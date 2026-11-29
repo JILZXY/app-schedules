@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://horarios-app.local/shared-types/schema.json",
+  "title": "HorariosAppSharedTypes",
+  "description": "Fuente única de verdad de contratos JSON (se poblará en Fase 1 y Fase 3).",
+  "type": "object",
+  "$defs": {}
+}

@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+:root {
+  --bg-app: #f6f5f2;
+  --bg-card: #ffffff;
+  --navy-primary: #0f213a;
+  --navy-hover: #173054;
+  --border-soft: #e5e2dc;
+  --text-main: #1b2430;
+  --text-muted: #647082;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.empty-slot-pattern {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    rgba(15, 33, 58, 0.035) 6px,
+    rgba(15, 33, 58, 0.035) 12px
+  );
+}

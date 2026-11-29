@@ -1,0 +1,9 @@
+node_modules/
+apps/desktop/dist/
+apps/desktop/src-tauri/target/
+*.db
+*.db-wal
+*.db-shm
+solver/__pycache__/
+solver/.venv/
+.DS_Store
