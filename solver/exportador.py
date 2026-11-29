@@ -716,6 +716,10 @@ def export_schedule(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> int:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            reconf(encoding="utf-8")
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw)

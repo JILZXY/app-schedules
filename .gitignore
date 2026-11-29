@@ -10,4 +10,6 @@ solver/.venv/
 solver/dist/
 solver/build/
 solver/*.spec
+apps/desktop/src-tauri/resources/horarios-solver/*
+!apps/desktop/src-tauri/resources/horarios-solver/.gitkeep
 .DS_Store

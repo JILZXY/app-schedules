@@ -1492,6 +1492,10 @@ def write_template(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> int:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            reconf(encoding="utf-8")
     try:
         raw_stdin = sys.stdin.read()
         payload = json.loads(raw_stdin) if raw_stdin.strip() else {}

@@ -6,6 +6,61 @@ use std::os::windows::process::CommandExt;
 #[cfg(windows)]
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// Localiza `horarios-solver.exe` empaquetado (instalación MSI o recursos locales).
+pub fn locate_packed_solver_exe() -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.to_path_buf());
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd);
+    }
+
+    for start in &candidates {
+        let direct = start.join("horarios-solver").join("horarios-solver.exe");
+        if direct.is_file() {
+            return Some(direct);
+        }
+        let res_direct = start
+            .join("resources")
+            .join("horarios-solver")
+            .join("horarios-solver.exe");
+        if res_direct.is_file() {
+            return Some(res_direct);
+        }
+    }
+
+    for start in &candidates {
+        for ancestor in start.ancestors() {
+            let res_dev = ancestor
+                .join("apps")
+                .join("desktop")
+                .join("src-tauri")
+                .join("resources")
+                .join("horarios-solver")
+                .join("horarios-solver.exe");
+            if res_dev.is_file() {
+                return Some(res_dev);
+            }
+            let dist_dev = ancestor
+                .join("solver")
+                .join("dist")
+                .join("horarios-solver")
+                .join("horarios-solver.exe");
+            if dist_dev.is_file() {
+                return Some(dist_dev);
+            }
+            let sidecar = ancestor.join("horarios-solver").join("horarios-solver.exe");
+            if sidecar.is_file() {
+                return Some(sidecar);
+            }
+        }
+    }
+    None
+}
+
 /// Localiza `(python_exe, solver_dir)` subiendo desde el directorio actual o el ejecutable.
 pub fn resolve_solver_paths() -> Result<(PathBuf, PathBuf), String> {
     let mut candidates = Vec::new();
@@ -34,6 +89,37 @@ pub fn resolve_solver_paths() -> Result<(PathBuf, PathBuf), String> {
     }
 
     Err("No se encontró la carpeta solver/importador.py en el proyecto.".to_string())
+}
+
+/// Construye un `Command` para ejecutar el binario empaquetado (preferido) o el script Python local.
+pub fn build_python_tool_command(
+    mode_flag: Option<&str>,
+    script_name: &str,
+) -> Result<std::process::Command, String> {
+    let mut cmd = if let Some(packed_exe) = locate_packed_solver_exe() {
+        let mut c = std::process::Command::new(packed_exe);
+        if let Some(flag) = mode_flag {
+            c.arg(flag);
+        }
+        c
+    } else {
+        let (python_exe, solver_dir) = resolve_solver_paths()?;
+        let script_path = solver_dir.join(script_name);
+        if !script_path.is_file() {
+            return Err(format!(
+                "No se encontró {} ni el binario empaquetado horarios-solver.exe.",
+                script_path.display()
+            ));
+        }
+        let mut c = std::process::Command::new(python_exe);
+        c.arg(script_path);
+        c
+    };
+
+    cmd.env("PYTHONUTF8", "1").env("PYTHONIOENCODING", "utf-8");
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    Ok(cmd)
 }
 
 fn run_powershell_dialog(script: &str) -> Result<Option<String>, String> {

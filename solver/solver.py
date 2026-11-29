@@ -37,7 +37,27 @@ def run_from_dict(data: dict[str, Any]) -> tuple[dict[str, Any], int]:
     return result, code
 
 
+def _configure_utf8_stdio() -> None:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            reconf(encoding="utf-8")
+
+
 def main() -> int:
+    _configure_utf8_stdio()
+    args = sys.argv[1:]
+    if "--importador" in args:
+        sys.argv = [sys.argv[0], *[a for a in args if a != "--importador"]]
+        import importador
+
+        return importador.main()
+    if "--exportador" in args:
+        sys.argv = [sys.argv[0], *[a for a in args if a != "--exportador"]]
+        import exportador
+
+        return exportador.main()
+
     try:
         raw = sys.stdin.read()
         data = json.loads(raw) if raw.strip() else {}

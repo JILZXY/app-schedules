@@ -2,9 +2,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::Write;
 use std::process::Stdio;
 
-#[cfg(windows)]
-use std::os::windows::process::CommandExt;
-
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -16,9 +13,7 @@ use crate::commands::generar::{
     get_celdas_version_db, list_versiones_db, load_availability_set, HorarioVersionResumen,
 };
 use crate::db::DbState;
-#[cfg(windows)]
-use crate::files::CREATE_NO_WINDOW;
-use crate::files::resolve_solver_paths;
+use crate::files::build_python_tool_command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportRequest {
@@ -389,23 +384,15 @@ pub fn build_export_payload_db(
     }))
 }
 
-fn call_exportador_python(payload: &serde_json::Value) -> Result<ExportResult, String> {
-    let (python_exe, solver_dir) = resolve_solver_paths()?;
-    let script_path = solver_dir.join("exportador.py");
-
-    let mut cmd = std::process::Command::new(&python_exe);
-    cmd.arg(&script_path)
-        .env("PYTHONUTF8", "1")
-        .env("PYTHONIOENCODING", "utf-8")
-        .stdin(Stdio::piped())
+pub(crate) fn call_exportador_python(payload: &serde_json::Value) -> Result<ExportResult, String> {
+    let mut cmd = build_python_tool_command(Some("--exportador"), "exportador.py")?;
+    cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    cmd.creation_flags(CREATE_NO_WINDOW);
 
     let mut child = cmd
         .spawn()
-        .map_err(|e| format!("No se pudo ejecutar Python ({}): {e}", python_exe.display()))?;
+        .map_err(|e| format!("No se pudo ejecutar el exportador local: {e}"))?;
 
     if let Some(mut stdin) = child.stdin.take() {
         let json_bytes = serde_json::to_vec(payload).map_err(|e| e.to_string())?;
@@ -616,5 +603,147 @@ mod tests {
         assert_eq!(disp[0]["ha"], 35);
         assert_eq!(disp[0]["holgura"], 5);
         assert!(disp[0]["dias"][0].as_str().unwrap().contains("08 - 09"));
+    }
+
+    #[test]
+    fn flujo_completo_offline_importar_generar_editar_exportar() {
+        use crate::commands::generar::{
+            build_solver_input_from_db, save_generated_version_db, GenerarParams, SolverOutput,
+        };
+        use crate::commands::horarios::{mover_celda_db, publicar_version_db};
+        use crate::commands::importar::{import_file_sync_db, ImportInspectRequest};
+        use crate::db::resolve_db_path;
+        use crate::solver_runner::run_solver_process;
+
+        // 0. Verificar que la base SQLite vive en %APPDATA%\Horarios\horarios.db (fuera del directorio de instalación)
+        let db_path = resolve_db_path().expect("resolve_db_path debe resolver APPDATA");
+        assert!(
+            db_path.to_string_lossy().contains("Horarios"),
+            "Ruta SQLite inesperada: {}",
+            db_path.display()
+        );
+
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let tmp_dir = std::env::temp_dir().join(format!("horarios_e2e_{ts}"));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+
+        // 1. Generar libro .xlsx realista (IT2iD.01.A con 7 asignaturas y 35h) usando el exportador
+        let xlsx_import_path = tmp_dir.join("entrada_ejemplo.xlsx");
+        let conn_seed = setup_mem_db();
+        let _ = seed_it2id_01a_35h(&conn_seed);
+        let export_seed_payload = build_export_payload_db(
+            &conn_seed,
+            &ExportRequest {
+                version_id: None,
+                agrupacion: "encuentros".to_string(),
+                formato: "xlsx".to_string(),
+                ruta: xlsx_import_path.to_string_lossy().to_string(),
+                entidad_id: None,
+            },
+        )
+        .unwrap();
+        let seed_res = call_exportador_python(&export_seed_payload).unwrap();
+        assert!(seed_res.ok);
+
+        // 2. Importar el .xlsx en una base limpia (flujo Importar offline)
+        let conn = setup_mem_db();
+        let import_report = import_file_sync_db(
+            &conn,
+            &ImportInspectRequest {
+                ruta: xlsx_import_path.to_string_lossy().to_string(),
+                tipo: "completo".to_string(),
+                hoja: None,
+                hoja_encuentros: None,
+                hoja_disponibilidad: None,
+                mapeos: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(import_report.grupos.nuevos, 1);
+        assert_eq!(import_report.encuentros.nuevos, 7);
+
+        // 3. Resolver con el solver local (CP-SAT offline)
+        let params_gen = GenerarParams {
+            nombre_version: Some("E2E Offline".to_string()),
+            source_version_id: None,
+            fase1_time_limit_seconds: Some(15),
+            time_limit_seconds: Some(15),
+            pesos: None,
+        };
+        let solver_input = build_solver_input_from_db(&conn, &params_gen).unwrap();
+        let input_json = serde_json::to_string(&solver_input).unwrap();
+        let (exit_code, stdout_json) = run_solver_process(&input_json, 30).unwrap();
+        assert_eq!(exit_code, 0, "Solver no devolvió solución factible: {stdout_json}");
+        let solver_output: SolverOutput = serde_json::from_str(&stdout_json).unwrap();
+        assert_eq!(solver_output.celdas.len(), 35);
+
+        let version = save_generated_version_db(&conn, &params_gen, &solver_input, &solver_output)
+            .unwrap();
+
+        // 4. Editar una celda a un slot vacío y publicar
+        let celdas_gen = get_celdas_version_db(&conn, &version.id).unwrap();
+        let ocupados: HashSet<(i32, i32)> =
+            celdas_gen.iter().map(|c| (c.dia, c.hora)).collect();
+        let mut free_slot = None;
+        for d in 1..=5 {
+            for h in 1..=8 {
+                if !ocupados.contains(&(d, h)) {
+                    free_slot = Some((d, h));
+                    break;
+                }
+            }
+            if free_slot.is_some() {
+                break;
+            }
+        }
+        let (to_dia, to_hora) = free_slot.expect("Debe existir al menos 5 huecos libres en 35h/40");
+        let first_cell = &celdas_gen[0];
+        let ctx_editado = mover_celda_db(
+            &conn,
+            &version.id,
+            &first_cell.encuentro_id,
+            first_cell.dia,
+            first_cell.hora,
+            to_dia,
+            to_hora,
+        )
+        .unwrap();
+        assert_eq!(ctx_editado.celdas.len(), 35);
+        assert!(ctx_editado
+            .celdas
+            .iter()
+            .any(|c| c.encuentro_id == first_cell.encuentro_id && c.dia == to_dia && c.hora == to_hora));
+
+        let publicada = publicar_version_db(&conn, &version.id).unwrap();
+        assert_eq!(publicada.estado, "publicada");
+
+        // 5. Exportar grupo IT2iD.01.A a PDF, .xlsx y .csv con 35h intactas
+        for fmt in ["pdf", "xlsx", "csv"] {
+            let out_file = tmp_dir.join(format!("IT2iD_01_A.{fmt}"));
+            let exp_payload = build_export_payload_db(
+                &conn,
+                &ExportRequest {
+                    version_id: Some(publicada.id.clone()),
+                    agrupacion: "grupo".to_string(),
+                    formato: fmt.to_string(),
+                    ruta: out_file.to_string_lossy().to_string(),
+                    entidad_id: Some("IT2iD.01.A".to_string()),
+                },
+            )
+            .unwrap();
+            let exp_res = call_exportador_python(&exp_payload).unwrap();
+            assert!(exp_res.ok);
+            assert_eq!(exp_res.total_celdas, 35);
+            let bytes = std::fs::read(&out_file).unwrap();
+            assert!(!bytes.is_empty());
+            if fmt == "pdf" {
+                assert!(bytes.starts_with(b"%PDF-1.4"));
+            }
+        }
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }

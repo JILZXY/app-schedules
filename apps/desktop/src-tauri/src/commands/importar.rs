@@ -2,18 +2,13 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::Write;
 use std::process::Stdio;
 
-#[cfg(windows)]
-use std::os::windows::process::CommandExt;
-
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::commands::datos::{generate_id, next_free_color, normalize_text, parse_periodos_json};
 use crate::db::DbState;
-#[cfg(windows)]
-use crate::files::CREATE_NO_WINDOW;
-use crate::files::resolve_solver_paths;
+use crate::files::build_python_tool_command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ImportInspectRequest {
@@ -157,22 +152,14 @@ pub struct ImportExecuteReport {
 }
 
 fn call_importador_python(payload: &serde_json::Value) -> Result<String, String> {
-    let (python_exe, solver_dir) = resolve_solver_paths()?;
-    let script_path = solver_dir.join("importador.py");
-
-    let mut cmd = std::process::Command::new(&python_exe);
-    cmd.arg(&script_path)
-        .env("PYTHONUTF8", "1")
-        .env("PYTHONIOENCODING", "utf-8")
-        .stdin(Stdio::piped())
+    let mut cmd = build_python_tool_command(Some("--importador"), "importador.py")?;
+    cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    cmd.creation_flags(CREATE_NO_WINDOW);
 
     let mut child = cmd
         .spawn()
-        .map_err(|e| format!("No se pudo ejecutar Python ({}): {e}", python_exe.display()))?;
+        .map_err(|e| format!("No se pudo ejecutar el importador local: {e}"))?;
 
     if let Some(mut stdin) = child.stdin.take() {
         let json_bytes = serde_json::to_vec(payload).map_err(|e| e.to_string())?;
@@ -647,6 +634,26 @@ pub async fn preview_importacion(
     })
     .await
     .map_err(|e| format!("Error al ejecutar la vista previa: {e}"))?
+}
+
+#[cfg(test)]
+pub(crate) fn import_file_sync_db(
+    conn: &Connection,
+    request: &ImportInspectRequest,
+) -> Result<ImportExecuteReport, String> {
+    let full = invoke_inspect(request)?;
+    if full.tiene_errores_bloqueantes {
+        return Err(format!(
+            "No se puede importar porque existen errores bloqueantes: {}",
+            full.errores_bloqueantes.join(" | ")
+        ));
+    }
+    apply_import_to_db(
+        conn,
+        &full.registros,
+        &full.resumen_entidades.docentes_sin_disponibilidad,
+        &full.advertencias,
+    )
 }
 
 #[tauri::command]
