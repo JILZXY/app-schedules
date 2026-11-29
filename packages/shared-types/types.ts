@@ -287,3 +287,25 @@ export interface HorarioContextoVersion {
   mascaras_fe: Record<string, SolverSlot[]>;
   encuentros: Encuentro[];
 }
+
+export type ExportAgrupacion = "grupo" | "docente" | "asignatura" | "encuentros";
+
+export type ExportFormato = "pdf" | "xlsx" | "csv";
+
+export interface ExportRequest {
+  version_id?: string | null;
+  agrupacion: ExportAgrupacion;
+  formato: ExportFormato;
+  ruta: string;
+  entidad_id?: string | null;
+}
+
+export interface ExportResult {
+  ok: boolean;
+  ruta: string;
+  formato: ExportFormato;
+  agrupacion: ExportAgrupacion;
+  paginas_o_hojas: number;
+  total_celdas: number;
+  mensaje: string;
+}

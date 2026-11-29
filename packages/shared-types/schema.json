@@ -604,6 +604,40 @@
         "version": { "oneOf": [{ "$ref": "#/$defs/HorarioVersionResumen" }, { "type": "null" }] },
         "solver_output": { "$ref": "#/$defs/SolverOutput" }
       }
+    },
+    "ExportAgrupacion": {
+      "type": "string",
+      "enum": ["grupo", "docente", "asignatura", "encuentros"]
+    },
+    "ExportFormato": {
+      "type": "string",
+      "enum": ["pdf", "xlsx", "csv"]
+    },
+    "ExportRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agrupacion", "formato", "ruta"],
+      "properties": {
+        "version_id": { "type": ["string", "null"] },
+        "agrupacion": { "$ref": "#/$defs/ExportAgrupacion" },
+        "formato": { "$ref": "#/$defs/ExportFormato" },
+        "ruta": { "type": "string", "minLength": 1 },
+        "entidad_id": { "type": ["string", "null"] }
+      }
+    },
+    "ExportResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "ruta", "formato", "agrupacion", "paginas_o_hojas", "total_celdas", "mensaje"],
+      "properties": {
+        "ok": { "type": "boolean" },
+        "ruta": { "type": "string" },
+        "formato": { "$ref": "#/$defs/ExportFormato" },
+        "agrupacion": { "$ref": "#/$defs/ExportAgrupacion" },
+        "paginas_o_hojas": { "type": "integer", "minimum": 0 },
+        "total_celdas": { "type": "integer", "minimum": 0 },
+        "mensaje": { "type": "string" }
+      }
     }
   }
 }

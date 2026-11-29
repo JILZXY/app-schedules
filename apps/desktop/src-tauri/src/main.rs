@@ -37,6 +37,7 @@ fn main() {
             commands::datos::get_mascara_encuentro,
             files::pick_import_file,
             files::pick_save_template_file,
+            files::pick_export_file,
             commands::importar::preview_importacion,
             commands::importar::ejecutar_importacion,
             commands::importar::generar_plantilla_importacion,
@@ -51,6 +52,7 @@ fn main() {
             commands::horarios::set_bloqueo_celda,
             commands::horarios::publicar_version,
             commands::horarios::restaurar_version,
+            commands::exportar::exportar_horario,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación Horarios");

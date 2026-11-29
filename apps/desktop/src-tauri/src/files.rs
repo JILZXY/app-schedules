@@ -79,29 +79,20 @@ if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     .map_err(|e| format!("Error al esperar el selector de archivo: {e}"))?
 }
 
-#[tauri::command]
-pub async fn pick_save_template_file(
-    default_name: String,
-    formato: String,
-) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let safe_name = default_name.replace('\'', "");
-        let ext = if formato.eq_ignore_ascii_case("csv") {
-            "csv"
-        } else {
-            "xlsx"
-        };
-        let filter = if ext == "csv" {
-            "Archivo CSV (*.csv)|*.csv"
-        } else {
-            "Libro de Excel (*.xlsx)|*.xlsx"
-        };
-        let script = format!(
-            r#"
+fn open_save_dialog(title: &str, default_name: &str, formato: &str) -> Result<Option<String>, String> {
+    let safe_name = default_name.replace('\'', "");
+    let safe_title = title.replace('\'', "");
+    let (ext, filter) = match formato.trim().to_ascii_lowercase().as_str() {
+        "csv" => ("csv", "Archivo CSV (*.csv)|*.csv"),
+        "pdf" => ("pdf", "Documento PDF (*.pdf)|*.pdf"),
+        _ => ("xlsx", "Libro de Excel (*.xlsx)|*.xlsx"),
+    };
+    let script = format!(
+        r#"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Windows.Forms
 $dlg = New-Object System.Windows.Forms.SaveFileDialog
-$dlg.Title = 'Guardar plantilla de importación'
+$dlg.Title = '{safe_title}'
 $dlg.Filter = '{filter}'
 $dlg.DefaultExt = '{ext}'
 $dlg.FileName = '{safe_name}'
@@ -110,9 +101,30 @@ if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{
     [Console]::Out.Write($dlg.FileName)
 }}
 "#
-        );
-        run_powershell_dialog(&script)
+    );
+    run_powershell_dialog(&script)
+}
+
+#[tauri::command]
+pub async fn pick_save_template_file(
+    default_name: String,
+    formato: String,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_save_dialog("Guardar plantilla de importación", &default_name, &formato)
     })
     .await
     .map_err(|e| format!("Error al esperar el diálogo de guardado: {e}"))?
+}
+
+#[tauri::command]
+pub async fn pick_export_file(
+    default_name: String,
+    formato: String,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_save_dialog("Guardar horario exportado", &default_name, &formato)
+    })
+    .await
+    .map_err(|e| format!("Error al esperar el diálogo de exportación: {e}"))?
 }
