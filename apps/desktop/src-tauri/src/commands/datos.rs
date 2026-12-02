@@ -8,11 +8,10 @@ use tauri::State;
 
 use crate::db::DbState;
 
-/// Misma paleta que apps/desktop/src/lib/colors.ts (24 colores pastel/nítidos legibles).
+/// Misma paleta que apps/desktop/src/lib/colors.ts (10 tonos pastel del diseño visual).
 const COLOR_PALETTE: &[&str] = &[
-    "#DBEAFE", "#FCE7F3", "#EDE9FE", "#DCFCE7", "#FEF3C7", "#FFE4E6", "#CCFBF1", "#E0E7FF",
-    "#FFEDD5", "#F3E8FF", "#D1FAE5", "#FEF9C3", "#E0F2FE", "#FAE8FF", "#ECFCCB", "#FDE68A",
-    "#C7D2FE", "#A7F3D0", "#FBCFE8", "#DDD6FE", "#BAE6FD", "#FED7AA", "#99F6E4", "#FECDD3",
+    "#F2C6C6", "#F5D9A8", "#C8E6C9", "#B3D9F2", "#D9C8F2",
+    "#F2E6B3", "#BFE8E0", "#F2B8D0", "#C6D6F2", "#E8D5B5",
 ];
 
 static ID_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -1043,6 +1042,46 @@ pub fn delete_encuentro_db(conn: &Connection, id: &str) -> Result<(), String> {
         return Err(format!("No se encontró el encuentro '{id}'."));
     }
     Ok(())
+}
+
+pub fn bulk_delete_db(conn: &Connection, apartado: &str) -> Result<u64, String> {
+    let (count_sql, delete_sql) = match apartado {
+        "docentes" => ("SELECT COUNT(*) FROM docentes", "DELETE FROM encuentros WHERE docente_id IN (SELECT id FROM docentes); DELETE FROM disponibilidad WHERE entidad_tipo IN ('docente', 'encuentro'); DELETE FROM docentes;"),
+        "asignaturas" => ("SELECT COUNT(*) FROM asignaturas", "DELETE FROM encuentros WHERE asignatura_id IN (SELECT id FROM asignaturas); DELETE FROM disponibilidad WHERE entidad_tipo IN ('asignatura', 'encuentro'); DELETE FROM asignaturas;"),
+        "grupos" => ("SELECT COUNT(*) FROM grupos", "DELETE FROM encuentros WHERE grupo_id IN (SELECT id FROM grupos); DELETE FROM disponibilidad WHERE entidad_tipo IN ('grupo', 'encuentro'); DELETE FROM grupos;"),
+        "encuentros" => ("SELECT COUNT(*) FROM encuentros", "DELETE FROM disponibilidad WHERE entidad_tipo = 'encuentro'; DELETE FROM encuentros;"),
+        "disponibilidad" => ("SELECT COUNT(*) FROM disponibilidad", "DELETE FROM disponibilidad;"),
+        "versiones" => ("SELECT COUNT(*) FROM horario_versiones", "DELETE FROM horario_versiones;"),
+        "global" => ("SELECT (SELECT COUNT(*) FROM grupos) + (SELECT COUNT(*) FROM asignaturas) + (SELECT COUNT(*) FROM docentes) + (SELECT COUNT(*) FROM encuentros) + (SELECT COUNT(*) FROM disponibilidad) + (SELECT COUNT(*) FROM horario_versiones)", "DELETE FROM disponibilidad; DELETE FROM bloqueos_celda; DELETE FROM celdas; DELETE FROM encuentros; DELETE FROM grupos; DELETE FROM asignaturas; DELETE FROM docentes; DELETE FROM horario_versiones;"),
+        _ => return Err(format!("Apartado de borrado desconocido: {apartado}")),
+    };
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let count = tx.query_row(count_sql, [], |row| row.get::<_, u64>(0)).map_err(|e| e.to_string())?;
+    tx.execute_batch(delete_sql).map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(count)
+}
+
+#[tauri::command]
+pub fn bulk_delete_count(state: State<DbState>, apartado: String) -> Result<u64, String> {
+    let sql = match apartado.as_str() {
+        "docentes" => "SELECT COUNT(*) FROM docentes",
+        "asignaturas" => "SELECT COUNT(*) FROM asignaturas",
+        "grupos" => "SELECT COUNT(*) FROM grupos",
+        "encuentros" => "SELECT COUNT(*) FROM encuentros",
+        "disponibilidad" => "SELECT COUNT(*) FROM disponibilidad",
+        "versiones" => "SELECT COUNT(*) FROM horario_versiones",
+        "global" => "SELECT (SELECT COUNT(*) FROM grupos) + (SELECT COUNT(*) FROM asignaturas) + (SELECT COUNT(*) FROM docentes) + (SELECT COUNT(*) FROM encuentros) + (SELECT COUNT(*) FROM disponibilidad) + (SELECT COUNT(*) FROM horario_versiones)",
+        _ => return Err(format!("Apartado de borrado desconocido: {apartado}")),
+    };
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    conn.query_row(sql, [], |row| row.get(0)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn bulk_delete(state: State<DbState>, apartado: String) -> Result<u64, String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    bulk_delete_db(&conn, &apartado)
 }
 
 pub fn get_disponibilidad_db(

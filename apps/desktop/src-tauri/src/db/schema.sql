@@ -78,6 +78,18 @@ CREATE TABLE IF NOT EXISTS bloqueos_celda (
     UNIQUE (version_id, encuentro_id, dia, hora)
 );
 
+-- Índice de archivos locales; sobrevive al borrado del periodo activo.
+CREATE TABLE IF NOT EXISTS archivos_cuatrimestre (
+    id                       TEXT PRIMARY KEY,
+    fecha_archivo            TEXT NOT NULL DEFAULT (datetime('now')),
+    ruta_db                  TEXT NOT NULL,
+    grupos                   INTEGER NOT NULL,
+    encuentros               INTEGER NOT NULL,
+    horas                    INTEGER NOT NULL,
+    version_publicada_id     TEXT,
+    version_publicada_json   TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_encuentros_grupo ON encuentros(grupo_id);
 CREATE INDEX IF NOT EXISTS idx_encuentros_docente ON encuentros(docente_id);
 CREATE INDEX IF NOT EXISTS idx_disponibilidad_entidad ON disponibilidad(entidad_tipo, entidad_id);
