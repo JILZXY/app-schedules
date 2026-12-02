@@ -2,12 +2,15 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ColorPicker } from "../../components/ColorPicker";
 import { Button } from "../../components/ui/Button";
+import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
 import { Modal } from "../../components/ui/Modal";
 import { getNextFreeColor } from "../../lib/colors";
 import { formatPeriodo, PERIODOS_SUGERIDOS } from "../../lib/format";
 import {
   createAsignatura,
   deleteAsignatura,
+  bulkDelete,
+  bulkDeleteCount,
   listAsignaturas,
   updateAsignatura,
 } from "../../lib/tauri";
@@ -25,6 +28,7 @@ interface AsignaturasViewProps {
 export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) {
   const [asignaturas, setAsignaturas] = useState<Asignatura[]>([]);
   const [allPeriodos, setAllPeriodos] = useState<number[]>([]);
+  const [totalAsignaturas, setTotalAsignaturas] = useState(0);
   const [periodoFilter, setPeriodoFilter] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -44,10 +48,12 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
     setLoading(true);
     setError(null);
     try {
-      const [all, filtered] = await Promise.all([
+      const [all, filtered, total] = await Promise.all([
         listAsignaturas(),
         listAsignaturas(periodoFilter),
+        bulkDeleteCount("asignaturas"),
       ]);
+      setTotalAsignaturas(total);
       const pSet = new Set<number>();
       for (const a of all) {
         for (const p of a.periodos) pSet.add(p);
@@ -162,10 +168,13 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
           </p>
         </div>
 
-        <Button variant="primary" onClick={openCreate}>
-          <Plus className="h-3.5 w-3.5" />
-          Nueva asignatura
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <BulkDeleteButton label="Eliminar todas las asignaturas" itemLabel="asignaturas" itemLabelSingular="asignatura" count={totalAsignaturas} disabled={loading} onConfirm={async () => { await bulkDelete("asignaturas"); await loadAll(); }} />
+          <Button variant="primary" onClick={openCreate}>
+            <Plus className="h-3.5 w-3.5" />
+            Nueva asignatura
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -220,13 +229,13 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
               .
             </div>
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="motion-stagger-list flex flex-col gap-2">
               {asignaturas.map((a) => {
                 const active = a.id === selected?.id;
                 return (
                   <li
                     key={a.id}
-                    className={`flex items-center justify-between gap-2 rounded-xl border p-3 transition-colors ${
+                    className={`motion-card flex items-center justify-between gap-2 rounded-xl border p-3 transition-colors ${
                       active
                         ? "border-[var(--navy-primary)] bg-[#f4f7fb]"
                         : "border-[var(--border-soft)] bg-white hover:bg-[#faf9f6]"

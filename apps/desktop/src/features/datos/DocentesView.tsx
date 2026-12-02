@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ColorPicker } from "../../components/ColorPicker";
 import { Button } from "../../components/ui/Button";
+import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
 import { Modal } from "../../components/ui/Modal";
 import { getContrastTextColor, getNextFreeColor } from "../../lib/colors";
 import { getInitials } from "../../lib/format";
 import {
   createDocente,
   deleteDocente,
+  bulkDelete,
   listDocentes,
   updateDocente,
 } from "../../lib/tauri";
@@ -135,10 +137,13 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
           </p>
         </div>
 
-        <Button variant="primary" onClick={openCreate}>
-          <Plus className="h-3.5 w-3.5" />
-          Nuevo docente
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <BulkDeleteButton label="Eliminar todos los docentes" itemLabel="docentes" itemLabelSingular="docente" count={docentes.length} disabled={loading} onConfirm={async () => { await bulkDelete("docentes"); await loadAll(); }} />
+          <Button variant="primary" onClick={openCreate}>
+            <Plus className="h-3.5 w-3.5" />
+            Nuevo docente
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -158,13 +163,13 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
               No hay docentes registrados todavía.
             </div>
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="motion-stagger-list flex flex-col gap-2">
               {docentes.map((d) => {
                 const active = d.id === selected?.id;
                 return (
                   <li
                     key={d.id}
-                    className={`flex items-center justify-between gap-2 rounded-xl border p-3 transition-colors ${
+                    className={`motion-card flex items-center justify-between gap-2 rounded-xl border p-3 transition-colors ${
                       active
                         ? "border-[var(--navy-primary)] bg-[#f4f7fb]"
                         : "border-[var(--border-soft)] bg-white hover:bg-[#faf9f6]"

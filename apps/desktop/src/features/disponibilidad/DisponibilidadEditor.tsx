@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, RotateCcw, Save } from "lucide-react";
 import { DisponibilidadGrid } from "../../components/DisponibilidadGrid";
 import { Button } from "../../components/ui/Button";
+import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
 import { Modal } from "../../components/ui/Modal";
 import {
   getDisponibilidad,
   getMascaraEncuentro,
   saveDisponibilidad,
+  bulkDelete,
+  bulkDeleteCount,
 } from "../../lib/tauri";
 import type {
   DisponibilidadEntidadTipo,
@@ -44,6 +47,7 @@ export function DisponibilidadEditor({
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [totalDisponibilidades, setTotalDisponibilidades] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -63,6 +67,9 @@ export function DisponibilidadEditor({
       .finally(() => {
         if (active) setLoading(false);
       });
+    bulkDeleteCount("disponibilidad").then(setTotalDisponibilidades).catch((err) => {
+      if (active) setError(String(err));
+    });
     return () => {
       active = false;
     };
@@ -122,6 +129,7 @@ export function DisponibilidadEditor({
       setDirty(false);
       setSavedNotice(true);
       onSaved?.(updated.filter((s) => s.disponible).length);
+      setTotalDisponibilidades(await bulkDeleteCount("disponibilidad"));
     } catch (err) {
       setError(String(err));
     } finally {
@@ -153,6 +161,21 @@ export function DisponibilidadEditor({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <BulkDeleteButton
+            label="Restablecer toda la disponibilidad"
+            itemLabel="slots de disponibilidad"
+            itemLabelSingular="slot de disponibilidad"
+            count={totalDisponibilidades}
+            disabled={loading || saving}
+            onConfirm={async () => {
+              await bulkDelete("disponibilidad");
+              const refreshed = await getDisponibilidad(entidadTipo, entidadId);
+              setSlots(refreshed);
+              setDirty(false);
+              setSavedNotice(false);
+              setTotalDisponibilidades(await bulkDeleteCount("disponibilidad"));
+            }}
+          />
           <Button
             size="sm"
             variant="secondary"

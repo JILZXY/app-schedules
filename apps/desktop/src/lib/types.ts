@@ -39,3 +39,22 @@ export type {
   SolverSlot,
   SolverViolacionBlanda,
 } from "../../../../packages/shared-types/types";
+
+import type {
+  HorarioContextoVersion,
+  HorarioVersionResumen,
+} from "../../../../packages/shared-types/types";
+
+export interface ArchivoResumen {
+  id: string;
+  fecha_archivo: string;
+  grupos: number;
+  encuentros: number;
+  horas: number;
+  version_publicada: HorarioVersionResumen | null;
+}
+
+export interface ArchivoDetalle {
+  archivo: ArchivoResumen;
+  horario: HorarioContextoVersion | null;
+}

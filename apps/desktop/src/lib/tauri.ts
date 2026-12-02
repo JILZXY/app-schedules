@@ -4,6 +4,8 @@ import type {
   Asignatura,
   AsignaturaInput,
   BloqueoTipo,
+  ArchivoDetalle,
+  ArchivoResumen,
   CeldaVersion,
   DisponibilidadEntidadTipo,
   DisponibilidadSlot,
@@ -143,6 +145,41 @@ export function updateEncuentro(
 
 export function deleteEncuentro(id: string): Promise<void> {
   return invokeCommand<void>("delete_encuentro", { id });
+}
+
+export function bulkDelete(apartado: "docentes" | "asignaturas" | "grupos" | "encuentros" | "disponibilidad" | "versiones" | "global"): Promise<number> {
+  return invokeCommand<number>("bulk_delete", { apartado });
+}
+
+export function bulkDeleteCount(apartado: "docentes" | "asignaturas" | "grupos" | "encuentros" | "disponibilidad" | "versiones" | "global"): Promise<number> {
+  return invokeCommand<number>("bulk_delete_count", { apartado });
+}
+
+export function listArchivos(): Promise<ArchivoResumen[]> {
+  return invokeCommand<ArchivoResumen[]>("list_archivos");
+}
+
+export function archivarCuatrimestre(nombre: string): Promise<ArchivoResumen> {
+  return invokeCommand<ArchivoResumen>("archivar_cuatrimestre", { nombre });
+}
+
+export function limpiarActivoArchivado(archivoId: string): Promise<number> {
+  return invokeCommand<number>("limpiar_activo_archivado", { archivoId });
+}
+
+export function getArchivoDetalle(archivoId: string): Promise<ArchivoDetalle> {
+  return invokeCommand<ArchivoDetalle>("get_archivo_detalle", { archivoId });
+}
+
+export function restaurarArchivo(archivoId: string): Promise<HorarioVersionResumen> {
+  return invokeCommand<HorarioVersionResumen>("restaurar_archivo", { archivoId });
+}
+
+export function exportarArchivo(
+  archivoId: string,
+  request: ExportRequest,
+): Promise<ExportResult> {
+  return invokeCommand<ExportResult>("exportar_archivo", { archivoId, request });
 }
 
 // Disponibilidad y máscara F_e

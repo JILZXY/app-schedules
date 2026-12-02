@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   BookOpen,
+  Archive,
   CalendarDays,
   GraduationCap,
   Play,
@@ -10,12 +11,15 @@ import {
 import { useAppStore } from "../../app/store";
 import { KpiPanel } from "../../components/KpiPanel";
 import { Button } from "../../components/ui/Button";
+import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
 import {
   listAsignaturas,
   listDocentes,
   listEncuentros,
   listGrupos,
   listVersionesHorario,
+  bulkDelete,
+  bulkDeleteCount,
 } from "../../lib/tauri";
 import type { HorarioVersionResumen } from "../../lib/types";
 
@@ -23,6 +27,8 @@ export function InicioView() {
   const setActiveView = useAppStore((s) => s.setActiveView);
   const selectedVersionId = useAppStore((s) => s.selectedVersionId);
   const setSelectedVersionId = useAppStore((s) => s.setSelectedVersionId);
+  const archiveNotice = useAppStore((s) => s.archiveNotice);
+  const setArchiveNotice = useAppStore((s) => s.setArchiveNotice);
 
   const [counts, setCounts] = useState({
     grupos: 0,
@@ -34,18 +40,21 @@ export function InicioView() {
   const [versiones, setVersiones] = useState<HorarioVersionResumen[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [totalRegistros, setTotalRegistros] = useState(0);
 
   const loadResumen = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [grps, asigs, docs, encs, vers] = await Promise.all([
+      const [grps, asigs, docs, encs, vers, total] = await Promise.all([
         listGrupos(),
         listAsignaturas(),
         listDocentes(),
         listEncuentros(),
         listVersionesHorario(),
+        bulkDeleteCount("global"),
       ]);
+      setTotalRegistros(total);
       setCounts({
         grupos: grps.length,
         asignaturas: asigs.length,
@@ -85,6 +94,11 @@ export function InicioView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => setActiveView("archivos")}>
+            <Archive className="h-3.5 w-3.5" />
+            Archivar periodo
+          </Button>
+          <BulkDeleteButton label="Borrar todos los datos" itemLabel="registros del periodo activo" itemLabelSingular="registro del periodo activo" count={totalRegistros} disabled={loading} onConfirm={async () => { await bulkDelete("global"); setSelectedVersionId(null); await loadResumen(); }} />
           <Button variant="secondary" onClick={() => setActiveView("importar")}>
             <Upload className="h-3.5 w-3.5" />
             Importar datos
@@ -99,6 +113,13 @@ export function InicioView() {
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
           {error}
+        </div>
+      )}
+
+      {!loading && archiveNotice && counts.grupos === 0 && counts.asignaturas === 0 && counts.docentes === 0 && counts.encuentros === 0 && (
+        <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+          <span>{archiveNotice} El periodo activo quedó en 0 grupos, 0 asignaturas, 0 docentes y 0 encuentros.</span>
+          <button type="button" className="cursor-pointer rounded-lg px-2 py-1 font-medium hover:bg-emerald-100" onClick={() => setArchiveNotice(null)}>Cerrar</button>
         </div>
       )}
 

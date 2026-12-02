@@ -56,9 +56,16 @@ type ActiveDragPayload =
   | { kind: "palette"; encuentroId: string }
   | { kind: "cell"; encuentroId: string; fromDia: number; fromHora: number };
 
+const VIEW_TABS = [
+  { id: "grupo", label: "Por grupo" },
+  { id: "docente", label: "Por docente" },
+  { id: "asignatura", label: "Por asignatura" },
+] as const;
+
 export function HorariosView() {
   const selectedVersionId = useAppStore((s) => s.selectedVersionId);
   const setSelectedVersionId = useAppStore((s) => s.setSelectedVersionId);
+  const setMotionPause = useAppStore((s) => s.setMotionPause);
 
   const [versiones, setVersiones] = useState<HorarioVersionResumen[]>([]);
   const [contexto, setContexto] = useState<HorarioContextoVersion | null>(null);
@@ -143,6 +150,11 @@ export function HorariosView() {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    setMotionPause("arrastre", activeDrag !== null);
+    return () => setMotionPause("arrastre", false);
+  }, [activeDrag, setMotionPause]);
 
   const activeVersion = contexto?.version ?? null;
   const isEditable = activeVersion?.estado === "borrador";
@@ -482,6 +494,7 @@ export function HorariosView() {
   }
 
   async function handleRegenerarConPins() {
+    setMotionPause("generacion", true);
     setBusyAction(true);
     setConflictError(null);
     setNotice(null);
@@ -509,6 +522,7 @@ export function HorariosView() {
       setConflictError(String(err));
     } finally {
       setBusyAction(false);
+      setMotionPause("generacion", false);
     }
   }
 
@@ -535,14 +549,17 @@ export function HorariosView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <div className="flex rounded-xl border border-[var(--border-soft)] bg-[#faf9f6] p-0.5">
-              {(
-                [
-                  { id: "grupo", label: "Por grupo" },
-                  { id: "docente", label: "Por docente" },
-                  { id: "asignatura", label: "Por asignatura" },
-                ] as const
-              ).map((tab) => (
+            <div
+              className="relative grid grid-cols-3 rounded-xl border border-[var(--border-soft)] bg-[#faf9f6] p-0.5"
+            >
+              <span
+                className="view-tabs-indicator"
+                style={{
+                  transform: `translateX(${VIEW_TABS.findIndex((tab) => tab.id === viewMode) * 100}%)`,
+                }}
+                aria-hidden="true"
+              />
+              {VIEW_TABS.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
@@ -552,9 +569,9 @@ export function HorariosView() {
                     setMovingOrigin(null);
                     setPaletteEncuentroId(null);
                   }}
-                  className={`cursor-pointer rounded-lg px-3 py-1.5 font-medium ${
+                  className={`relative z-10 cursor-pointer rounded-lg px-3 py-1.5 text-center font-medium ${
                     viewMode === tab.id
-                      ? "bg-white text-[var(--text-main)] shadow-xs"
+                      ? "text-white"
                       : "text-[var(--text-muted)]"
                   }`}
                 >
@@ -724,7 +741,7 @@ export function HorariosView() {
         </div>
 
         {activeVersion && !isEditable && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-blue-900">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-soft)] bg-white px-4 py-2.5 text-xs text-[var(--text-main)]">
             <span className="flex items-center gap-2">
               <Lock className="h-4 w-4 shrink-0" />
               Esta versión está <strong>{activeVersion.estado}</strong> y no se
@@ -743,7 +760,7 @@ export function HorariosView() {
         )}
 
         {(movingOrigin || paletteEncuentroId) && isEditable && viewMode === "grupo" && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs text-blue-900">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-soft)] bg-white px-4 py-2 text-xs text-[var(--text-main)]">
             <span>
               {movingOrigin
                 ? "Modo mover activo: haz clic en la celda destino de la cuadrícula."
@@ -755,7 +772,7 @@ export function HorariosView() {
                 setMovingOrigin(null);
                 setPaletteEncuentroId(null);
               }}
-              className="cursor-pointer rounded-md p-1 hover:bg-blue-100"
+              className="cursor-pointer rounded-md p-1 hover:bg-[var(--bg-app)]"
               aria-label="Cancelar selección"
             >
               <X className="h-3.5 w-3.5" />
@@ -838,6 +855,7 @@ export function HorariosView() {
                 )}
 
                 <HorarioGrid
+                  key={viewMode}
                   mode={viewMode}
                   celdas={visibleCeldas}
                   bloqueos={visibleBloqueos}

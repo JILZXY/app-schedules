@@ -9,12 +9,14 @@ import {
 } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { Button } from "../../components/ui/Button";
-import { generarHorario, listVersionesHorario } from "../../lib/tauri";
+import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
+import { bulkDelete, generarHorario, listVersionesHorario } from "../../lib/tauri";
 import type { GenerarResult, HorarioVersionResumen } from "../../lib/types";
 
 export function GenerarView() {
   const setActiveView = useAppStore((s) => s.setActiveView);
   const setSelectedVersionId = useAppStore((s) => s.setSelectedVersionId);
+  const setMotionPause = useAppStore((s) => s.setMotionPause);
   const [nombreVersion, setNombreVersion] = useState("");
   const [fase1Limit, setFase1Limit] = useState(30);
   const [fase2Limit, setFase2Limit] = useState(180);
@@ -47,6 +49,7 @@ export function GenerarView() {
 
   async function handleGenerar(e: FormEvent) {
     e.preventDefault();
+    setMotionPause("generacion", true);
     setRunning(true);
     setError(null);
     try {
@@ -71,6 +74,7 @@ export function GenerarView() {
       setError(String(err));
     } finally {
       setRunning(false);
+      setMotionPause("generacion", false);
     }
   }
 
@@ -326,9 +330,12 @@ export function GenerarView() {
         )}
 
       <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-xs">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-main)]">
-          <History className="h-4 w-4 text-[var(--navy-primary)]" />
-          Versiones guardadas ({versiones.length})
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-main)]">
+            <History className="h-4 w-4 text-[var(--navy-primary)]" />
+            Versiones guardadas ({versiones.length})
+          </div>
+          <BulkDeleteButton label="Eliminar todas las versiones" itemLabel="versiones de horario" itemLabelSingular="versión de horario" count={versiones.length} disabled={loadingVersiones} onConfirm={async () => { await bulkDelete("versiones"); setSelectedVersionId(null); await loadVersiones(); }} />
         </div>
 
         {loadingVersiones ? (
@@ -353,7 +360,7 @@ export function GenerarView() {
                   <th className="px-3 py-2">Fecha</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="motion-stagger-list">
                 {versiones.map((v) => (
                   <tr
                     key={v.id}

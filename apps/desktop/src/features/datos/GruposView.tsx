@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { GrupoBadge } from "../../components/GrupoBadge";
 import { Button } from "../../components/ui/Button";
+import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
 import { Modal } from "../../components/ui/Modal";
 import { formatPeriodo } from "../../lib/format";
 import {
   createGrupo,
   deleteGrupo,
+  bulkDelete,
+  bulkDeleteCount,
   listAsignaturas,
   listDocentes,
   listEncuentros,
@@ -43,6 +46,7 @@ export function GruposView({
 }: GruposViewProps) {
   const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [allGruposPeriodos, setAllGruposPeriodos] = useState<string[]>([]);
+  const [totalGrupos, setTotalGrupos] = useState(0);
   const [asignaturas, setAsignaturas] = useState<Asignatura[]>([]);
   const [docentes, setDocentes] = useState<Docente[]>([]);
   const [encuentros, setEncuentros] = useState<Encuentro[]>([]);
@@ -71,13 +75,15 @@ export function GruposView({
     setLoading(true);
     setError(null);
     try {
-      const [allGrps, filteredGrps, asigs, docs, encs] = await Promise.all([
+      const [allGrps, filteredGrps, asigs, docs, encs, total] = await Promise.all([
         listGrupos(),
         listGrupos(periodoFilter || undefined),
         listAsignaturas(),
         listDocentes(),
         listEncuentros(),
+        bulkDeleteCount("grupos"),
       ]);
+      setTotalGrupos(total);
       const periodosSet = Array.from(
         new Set(allGrps.map((g) => g.periodo)),
       ).sort();
@@ -197,10 +203,17 @@ export function GruposView({
               Todos los encuentros ({encuentros.length})
             </button>
           </div>
-          <Button variant="primary" onClick={openCreateModal}>
-            <Plus className="h-3.5 w-3.5" />
-            Nuevo grupo
-          </Button>
+          {pageTab === "encuentros" ? (
+            <BulkDeleteButton label="Eliminar todos los encuentros" itemLabel="encuentros" itemLabelSingular="encuentro" count={encuentros.length} disabled={loading} onConfirm={async () => { await bulkDelete("encuentros"); await loadAll(); }} />
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <BulkDeleteButton label="Eliminar todos los grupos" itemLabel="grupos" itemLabelSingular="grupo" count={totalGrupos} disabled={loading} onConfirm={async () => { await bulkDelete("grupos"); await loadAll(); }} />
+              <Button variant="primary" onClick={openCreateModal}>
+                <Plus className="h-3.5 w-3.5" />
+                Nuevo grupo
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -265,13 +278,13 @@ export function GruposView({
                 {periodoFilter ? ` en el periodo ${periodoFilter}` : ""}.
               </div>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ul className="motion-stagger-list flex flex-col gap-2">
                 {grupos.map((g) => {
                   const active = g.id === selectedGrupo?.id;
                   return (
                     <li
                       key={g.id}
-                      className={`flex items-center justify-between gap-2 rounded-xl border p-3 transition-colors ${
+                      className={`motion-card flex items-center justify-between gap-2 rounded-xl border p-3 transition-colors ${
                         active
                           ? "border-[var(--navy-primary)] bg-[#f4f7fb]"
                           : "border-[var(--border-soft)] bg-white hover:bg-[#faf9f6]"
