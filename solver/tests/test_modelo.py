@@ -63,12 +63,48 @@ def assert_hard_constraints(
             f"Cobertura incompleta en {enc_id}",
         )
 
+    divided_days = 0
+    slots_by_enc_day: dict[tuple[str, int], list[int]] = defaultdict(list)
+    for cell in celdas:
+        slots_by_enc_day[(cell["encuentro"], cell["dia"])].append(cell["hora"])
+    for hours in slots_by_enc_day.values():
+        ordered = sorted(hours)
+        testcase.assertTrue(
+            all(current == previous + 1 for previous, current in zip(ordered, ordered[1:])),
+            "H10: un encuentro quedó dividido en bloques en el mismo día",
+        )
+        if ordered and any(current != previous + 1 for previous, current in zip(ordered, ordered[1:])):
+            divided_days += 1
+    testcase.assertEqual(result["kpis"]["bloques_divididos_por_dia"], divided_days)
+
     # Pins respetados
     for pin in data.get("pins") or []:
         testcase.assertIn((pin["encuentro"], pin["dia"], pin["hora"]), placed_slots)
 
 
 class ModeloSolverTests(unittest.TestCase):
+    def test_h10_impide_bloques_separados_y_diagnostica_encuentro_dia(self) -> None:
+        data = {
+            "encuentros": [{
+                "id": "G1-E1",
+                "grupo": "G1",
+                "asignatura": "Cálculo de Varias Variables",
+                "docente": "D1",
+                "horas": 2,
+                "slots_permitidos": [[1, 1], [1, 4]],
+            }],
+            "fase1_time_limit_seconds": 10,
+        }
+        res, code = solver_cli.run_from_dict(data)
+        self.assertEqual(code, 2)
+        self.assertEqual(res["estado"], "INFEASIBLE")
+        self.assertTrue(any(
+            c["tipo"] == "h10_sesion_dividida"
+            and c["entidad"] == "G1-E1"
+            and "lunes (día 1)" in c["detalle"]
+            for c in res["conflictos"]
+        ), res["conflictos"])
+
     def test_caso_pequeno_con_pins_y_bloques_de_2h(self) -> None:
         data = {
             "encuentros": [
@@ -223,7 +259,6 @@ class ModeloSolverTests(unittest.TestCase):
         res, code = solver_cli.run_from_dict(data)
         self.assertEqual(code, 0, f"Conflictos inesperados: {res['conflictos']}")
         assert_hard_constraints(self, data, res)
-        self.assertGreaterEqual(res["kpis"]["pct_bloques_2h"], 0.85)
         self.assertLessEqual(res["kpis"]["huecos_grupo"], 1.0)
         self.assertEqual(res["kpis"]["dias_vacios_grupos_completos"], 0)
         self.assertGreaterEqual(res["gap"], 0.0)
@@ -302,8 +337,8 @@ class ModeloSolverTests(unittest.TestCase):
         self.assertEqual(res["kpis"]["huecos_grupo"], 0.0)
         self.assertEqual(res["kpis"]["huecos_docente"], 0.0)
 
-    def test_bloque_2h_es_blando_con_disponibilidad_fragmentada(self) -> None:
-        # Slots impares en lunes y martes: imposible formar bloques de 2 h, debe seguir siendo válido
+    def test_h10_rechaza_disponibilidad_fragmentada_en_el_mismo_dia(self) -> None:
+        # No hay ningún día con 4 slots consecutivos ni combinaciones de un solo bloque.
         fragmented = [[1, 1], [1, 3], [1, 5], [2, 1], [2, 3]]
         data = {
             "encuentros": [
@@ -320,18 +355,11 @@ class ModeloSolverTests(unittest.TestCase):
             "time_limit_seconds": 10,
         }
         res, code = solver_cli.run_from_dict(data)
-        self.assertEqual(code, 0)
-        assert_hard_constraints(self, data, res)
-        self.assertEqual(res["kpis"]["pct_bloques_2h"], 0.0)
-        self.assertEqual(res["kpis"]["sueltas_evitables"], 4)
-        self.assertTrue(
-            any(
-                v["encuentro"] == "IT2iD.01.A-FRAG" and "máscara F_e" in v["detalle"]
-                for v in res["violaciones_blandas"]
-            )
-        )
+        self.assertEqual(code, 2)
+        self.assertEqual(res["estado"], "INFEASIBLE")
+        self.assertTrue(any(c["tipo"] == "h10_sesion_dividida" for c in res["conflictos"]))
 
-    def test_nueve_grupos_completos_cumplen_metas_85_y_1_hueco(self) -> None:
+    def test_nueve_grupos_completos_sin_bloques_divididos_por_dia(self) -> None:
         full_groups = [
             f"IT2iD.{per}.{let}"
             for per in ("01", "04", "07")
@@ -360,10 +388,10 @@ class ModeloSolverTests(unittest.TestCase):
         res, code = solver_cli.run_from_dict(data)
         self.assertEqual(code, 0, res["conflictos"])
         assert_hard_constraints(self, data, res)
-        self.assertGreaterEqual(res["kpis"]["pct_bloques_2h"], 0.85)
         self.assertLessEqual(res["kpis"]["huecos_grupo"], 1.0)
         self.assertEqual(res["kpis"]["sueltas_evitables"], 0)
         self.assertEqual(res["kpis"]["dias_vacios_grupos_completos"], 0)
+        self.assertEqual(res["kpis"]["bloques_divididos_por_dia"], 0)
 
 
 if __name__ == "__main__":

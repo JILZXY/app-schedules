@@ -317,6 +317,17 @@ def _calcular_kpis_y_violaciones(
     pct_2h = (horas_en_2h / total_horas) if total_horas > 0 else 0.0
     huecos_grupo_media = total_huecos_grupo / max(1, len(grupos_unicos))
     huecos_docente_media = total_huecos_docente / max(1, len(docentes_unicos))
+    bloques_divididos = 0
+    for enc_days in enc_slots.values():
+        for hours in enc_days.values():
+            ordered_hours = sorted(hours)
+            run_count = sum(
+                1
+                for idx, hour in enumerate(ordered_hours)
+                if idx == 0 or hour != ordered_hours[idx - 1] + 1
+            )
+            if run_count > 1:
+                bloques_divididos += 1
 
     kpis = {
         "pct_bloques_2h": round(pct_2h, 4),
@@ -324,6 +335,7 @@ def _calcular_kpis_y_violaciones(
         "huecos_docente": round(huecos_docente_media, 4),
         "sueltas_evitables": int(sueltas_evitables),
         "dias_vacios_grupos_completos": int(dias_vacios_completos),
+        "bloques_divididos_por_dia": int(bloques_divididos),
         "total_horas": int(total_horas),
     }
     return kpis, violaciones
@@ -384,6 +396,8 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
 
     # Variable de decisión x[e, t] ∈ {0,1} solo para t ∈ F_e (H4 por construcción)
     x: dict[tuple[str, int, int], cp_model.IntVar] = {}
+    h10_assumptions: list[cp_model.IntVar] = []
+    h10_by_assumption: dict[int, tuple[dict[str, Any], int]] = {}
     enc_by_grupo: dict[str, list[dict[str, Any]]] = defaultdict(list)
     enc_by_docente: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
@@ -393,6 +407,30 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
         enc_by_docente[str(enc["docente"])].append(enc)
         for dia, hora in sorted(effective_slots[enc_id]):
             x[(enc_id, dia, hora)] = model.NewBoolVar(f"x_{enc_id}_{dia}_{hora}")
+
+    # H10: las horas de cada encuentro en un día deben formar un único bloque.
+    # Las asunciones permiten identificar encuentro/día en un núcleo infactible.
+    for idx_e, enc in enumerate(encuentros):
+        enc_id = str(enc["id"])
+        for dia in range(1, 6):
+            assumption = model.NewBoolVar(f"h10_{idx_e}_{dia}")
+            h10_assumptions.append(assumption)
+            h10_by_assumption[assumption.Index()] = (enc, dia)
+            for hora in range(1, 7):
+                x_h = x.get((enc_id, dia, hora), 0)
+                x_next = x.get((enc_id, dia, hora + 1), 0)
+                x_after = x.get((enc_id, dia, hora + 2), 0)
+                model.Add(x_h + x_after - 1 <= x_next).OnlyEnforceIf(assumption)
+            # La implicación local solicitada detecta 1-0-1. Para huecos más
+            # largos, propagar cada par hasta la siguiente hora fuerza toda
+            # la secuencia intermedia sin enumerar cada hora interior.
+            for primera in range(1, 9):
+                for ultima in range(primera + 3, 9):
+                    x_primera = x.get((enc_id, dia, primera), 0)
+                    x_ultima = x.get((enc_id, dia, ultima), 0)
+                    x_siguiente = x.get((enc_id, dia, primera + 1), 0)
+                    model.Add(x_primera + x_ultima - 1 <= x_siguiente).OnlyEnforceIf(assumption)
+    model.AddAssumptions(h10_assumptions)
 
     # H1: Cobertura completa
     for enc in encuentros:
@@ -462,6 +500,36 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
     status_f1 = solver_f1.Solve(model)
     if status_f1 not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         elapsed = round(time.perf_counter() - start_ts, 3)
+        h10_core = []
+        if status_f1 == cp_model.INFEASIBLE:
+            for assumption_index in solver_f1.SufficientAssumptionsForInfeasibility():
+                entry = h10_by_assumption.get(assumption_index)
+                if entry is not None:
+                    enc, dia = entry
+                    dia_nombre = ("lunes", "martes", "miércoles", "jueves", "viernes")[dia - 1]
+                    h10_core.append({
+                        "tipo": "h10_sesion_dividida",
+                        "entidad": str(enc["id"]),
+                        "detalle": (
+                            f"H10: el encuentro {enc['id']} · {enc['asignatura']} "
+                            f"del grupo {enc['grupo']} no puede formar un único bloque consecutivo "
+                            f"el {dia_nombre} (día {dia}) con sus slots permitidos, pins y los encuentros que comparten grupo o docente."
+                        ),
+                        "requerido": None,
+                        "disponible": sum(1 for d, _ in effective_slots[str(enc["id"])] if d == dia),
+                        "faltante": None,
+                    })
+        infeasible_conflicts = h10_core or [{
+            "tipo": "modelo_infactible_cpsat",
+            "entidad": "carrera",
+            "detalle": (
+                "El solver CP-SAT no encontró una asignación que satisfaga H1–H4, H10 y los pins actuales "
+                "(incluye disponibilidad y choques de grupo/docente)."
+            ),
+            "requerido": None,
+            "disponible": None,
+            "faltante": None,
+        }]
         return {
             "estado": "INFEASIBLE",
             "gap": 0.0,
@@ -469,19 +537,7 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
             "celdas": [],
             "kpis": None,
             "violaciones_blandas": [],
-            "conflictos": [
-                {
-                    "tipo": "modelo_infactible_cpsat",
-                    "entidad": "carrera",
-                    "detalle": (
-                        "El solver CP-SAT no encontró ninguna asignación que satisfaga simultáneamente "
-                        "las restricciones duras H1–H4 y los pins actuales (choque de disponibilidad entre grupos y docentes)."
-                    ),
-                    "requerido": None,
-                    "disponible": None,
-                    "faltante": None,
-                }
-            ],
+            "conflictos": infeasible_conflicts,
         }
 
     # Guardar solución factible de Fase 1 como punto de partida garantizado
