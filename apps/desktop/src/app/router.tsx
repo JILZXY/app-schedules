@@ -9,6 +9,8 @@ import { GenerarView } from "../features/generar";
 import { HorariosView } from "../features/horarios";
 import { ImportarView } from "../features/importar";
 import { InicioView } from "../features/inicio";
+import { ManualView } from "../features/manual/ManualView";
+import { ArchivosView } from "../features/archivos/ArchivosView";
 import { useAppStore } from "./store";
 
 export function AppRouter() {
@@ -53,6 +55,14 @@ export function AppRouter() {
 
   if (activeView === "exportar") {
     return <ExportarView />;
+  }
+
+  if (activeView === "manual") {
+    return <ManualView />;
+  }
+
+  if (activeView === "archivos") {
+    return <ArchivosView />;
   }
 
   return <GenerarView />;
