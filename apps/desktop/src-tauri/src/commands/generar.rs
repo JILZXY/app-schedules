@@ -80,6 +80,8 @@ pub struct SolverKpis {
     pub huecos_docente: f64,
     pub sueltas_evitables: i32,
     pub dias_vacios_grupos_completos: i32,
+    #[serde(default)]
+    pub bloques_divididos_por_dia: i32,
     pub total_horas: i32,
 }
 
@@ -712,6 +714,7 @@ mod tests {
                 huecos_docente: 0.0,
                 sueltas_evitables: 0,
                 dias_vacios_grupos_completos: 0,
+                bloques_divididos_por_dia: 0,
                 total_horas: 4,
             }),
             violaciones_blandas: vec![],

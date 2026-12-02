@@ -209,6 +209,7 @@ export interface SolverKpis {
   huecos_docente: number;
   sueltas_evitables: number;
   dias_vacios_grupos_completos: number;
+  bloques_divididos_por_dia: number;
   total_horas: number;
 }
 

@@ -206,10 +206,10 @@ export function GenerarView() {
         <div className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-soft)] bg-[#faf9f6] p-4 lg:col-span-4">
           <div className="text-xs text-[var(--text-muted)]">
             <strong className="text-[var(--text-main)]">
-              Restricciones duras H1–H4:
+              Restricciones duras H1–H4 y H10:
             </strong>{" "}
             cobertura completa, sin choques de grupo ni docente, solo slots
-            permitidos F<sub>e</sub> y pins activos.
+                permitidos F<sub>e</sub>, pins activos y una sola sesión consecutiva por encuentro y día.
           </div>
 
           <Button type="submit" variant="primary" disabled={running}>
@@ -290,7 +290,7 @@ export function GenerarView() {
             </div>
 
             {solverOut.kpis && (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
                 <KpiCard
                   label="% en bloques 2 h"
                   value={`${(solverOut.kpis.pct_bloques_2h * 100).toFixed(1)} %`}
@@ -310,6 +310,10 @@ export function GenerarView() {
                 <KpiCard
                   label="Días vacíos (comp.)"
                   value={String(solverOut.kpis.dias_vacios_grupos_completos)}
+                />
+                <KpiCard
+                  label="Bloques divididos por día"
+                  value={String(solverOut.kpis.bloques_divididos_por_dia)}
                 />
               </div>
             )}

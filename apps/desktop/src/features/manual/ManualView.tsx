@@ -78,7 +78,7 @@ const sections = [
     title: "Generar",
     icon: Users,
     paragraphs: [
-      "El solver local OR-Tools CP-SAT busca una asignación de los encuentros a días y horas. Respeta cobertura, evita choques de grupo y docente, considera F_e y los pins. También intenta mejorar los bloques y reducir huecos.",
+      "El solver local OR-Tools CP-SAT busca una asignación de los encuentros a días y horas. Respeta cobertura, evita choques de grupo y docente, considera F_e y los pins, y mantiene cada encuentro en un único bloque consecutivo por día. También intenta mejorar los bloques y reducir huecos.",
       "El tiempo depende del tamaño y dificultad del horario. La app usa por defecto hasta 30 segundos para la fase de factibilidad y hasta 180 segundos para optimizar; puedes ajustar esos límites. Una generación puede tardar varios minutos con el límite predeterminado.",
       "OPTIMAL significa que encontró y probó una solución óptima. FEASIBLE significa que encontró un horario válido, pero no probó que sea el mejor antes del límite. INFEASIBLE significa que no existe una solución con las restricciones actuales; consulta los conflictos y revisa encuentros, disponibilidad y pins. El gap estima la distancia de la solución hallada al mejor límite conocido: cuanto menor, mejor; con OPTIMAL es 0 %.",
     ],
