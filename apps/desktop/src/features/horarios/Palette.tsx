@@ -47,7 +47,7 @@ export function Palette({
           Este grupo no tiene encuentros registrados.
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="motion-stagger-list flex flex-wrap gap-2">
           {encuentrosGrupo.map((enc) => {
             const placed = placedCountByEnc.get(enc.id) ?? 0;
             const remaining = Math.max(0, enc.horas_semanales - placed);
@@ -138,7 +138,7 @@ function PaletteChip({
         </div>
         <div className="truncate text-[10px] opacity-80">
           {encuentro.docente_nombre} · {placed}/{encuentro.horas_semanales} h
-          {remaining > 0 ? ` (faltan ${remaining})` : " ✓"}
+          {remaining > 0 ? ` (faltan ${remaining})` : ""}
         </div>
       </div>
     </button>

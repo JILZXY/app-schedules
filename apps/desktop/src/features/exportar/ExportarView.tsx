@@ -232,10 +232,10 @@ export function ExportarView() {
     <div className="mx-auto max-w-5xl space-y-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-main)]">
             Exportar horarios y datos
           </h1>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-[var(--text-muted)]">
             Genera archivos locales en PDF, Excel (.xlsx) o CSV por grupo, docente, asignatura o ciclo cerrado de encuentros.
           </p>
         </div>
@@ -264,8 +264,8 @@ export function ExportarView() {
       )}
 
       {/* Paso 1: Agrupación */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+      <section className="rounded-xl border border-[var(--border-soft)] bg-white p-5 shadow-xs">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">
           1. Qué deseas exportar
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -279,22 +279,22 @@ export function ExportarView() {
                 onClick={() => handleSelectAgrupacion(opt.id)}
                 className={`flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors ${
                   active
-                    ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600"
-                    : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                    ? "border-[var(--navy-primary)] bg-[var(--bg-app)] ring-1 ring-[var(--navy-primary)]"
+                    : "border-[var(--border-soft)] bg-white hover:bg-[var(--bg-app)]"
                 }`}
               >
                 <div
                   className={`rounded-lg p-2 ${
                     active
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-100 text-slate-700"
+                      ? "bg-[var(--navy-primary)] text-white"
+                      : "bg-[var(--bg-app)] text-[var(--text-main)]"
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                 </div>
                 <div>
-                  <div className="font-semibold text-slate-900">{opt.titulo}</div>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  <div className="font-semibold text-[var(--text-main)]">{opt.titulo}</div>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
                     {opt.descripcion}
                   </p>
                 </div>
@@ -306,15 +306,15 @@ export function ExportarView() {
 
       {/* Paso 2: Versión y alcance */}
       <section className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <div className="rounded-xl border border-[var(--border-soft)] bg-white p-5 shadow-xs space-y-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">
             2. Versión y filtro
           </h2>
 
           <div className="space-y-1.5">
             <label
               htmlFor="export-version"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-[var(--text-main)]"
             >
               Versión del horario
             </label>
@@ -323,7 +323,7 @@ export function ExportarView() {
               disabled={loading || agrupacion === "encuentros" || versiones.length === 0}
               value={versionId}
               onChange={(e) => setVersionId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
+              className="w-full rounded-lg border border-[var(--border-soft)] bg-white px-3 py-2 text-sm text-[var(--text-main)] disabled:bg-[var(--bg-app)] disabled:text-[var(--text-muted)]"
             >
               {agrupacion === "encuentros" ? (
                 <option value="">No aplica (catálogo actual de encuentros)</option>
@@ -342,7 +342,7 @@ export function ExportarView() {
           <div className="space-y-1.5">
             <label
               htmlFor="export-entity"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-[var(--text-main)]"
             >
               Alcance ({agrupacion === "grupo" || agrupacion === "encuentros" ? "grupo" : agrupacion})
             </label>
@@ -351,7 +351,7 @@ export function ExportarView() {
               disabled={loading}
               value={entidadId}
               onChange={(e) => setEntidadId(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100"
+              className="w-full rounded-lg border border-[var(--border-soft)] bg-white px-3 py-2 text-sm text-[var(--text-main)] disabled:bg-[var(--bg-app)]"
             >
               <option value="">
                 Todos ({entityOptions.length})
@@ -366,8 +366,8 @@ export function ExportarView() {
         </div>
 
         {/* Paso 3: Formato */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <div className="rounded-xl border border-[var(--border-soft)] bg-white p-5 shadow-xs space-y-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">
             3. Formato de salida
           </h2>
           <div className="space-y-2.5">
@@ -384,20 +384,20 @@ export function ExportarView() {
                   }}
                   className={`flex w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
                     active
-                      ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600"
-                      : "border-slate-200 hover:bg-slate-50"
+                      ? "border-[var(--navy-primary)] bg-[var(--bg-app)] ring-1 ring-[var(--navy-primary)]"
+                      : "border-[var(--border-soft)] hover:bg-[var(--bg-app)]"
                   }`}
                 >
                   <Icon
                     className={`h-5 w-5 shrink-0 ${
-                      active ? "text-blue-600" : "text-slate-500"
+                      active ? "text-[var(--navy-primary)]" : "text-[var(--text-muted)]"
                     }`}
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-slate-900">
+                    <div className="text-sm font-semibold text-[var(--text-main)]">
                       {fmt.titulo}
                     </div>
-                    <div className="text-xs text-slate-600">{fmt.detalle}</div>
+                    <div className="text-xs text-[var(--text-muted)]">{fmt.detalle}</div>
                   </div>
                 </button>
               );
@@ -407,15 +407,15 @@ export function ExportarView() {
       </section>
 
       {/* Resumen y acción */}
-      <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1 text-sm text-slate-700">
-          <div className="font-semibold text-slate-900">
+      <section className="flex flex-col gap-4 rounded-xl border border-[var(--border-soft)] bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1 text-sm text-[var(--text-main)]">
+          <div className="font-semibold text-[var(--text-main)]">
             Archivo sugerido:{" "}
-            <span className="font-mono text-blue-700">
+            <span className="font-mono text-[var(--text-main)]">
               {suggestedFileName}.{formato}
             </span>
           </div>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-[var(--text-muted)]">
             {agrupacion === "encuentros"
               ? "Incluye GRUPO_ASIG y hoja de disponibilidad para reimportación sin pérdida de datos."
               : `Matriz Lun–Vie 08:00–16:00 · ${selectedVersion ? `Versión "${selectedVersion.nombre}"` : "Sin versión seleccionada"} · 1 página/hoja por elemento.`}
@@ -426,7 +426,7 @@ export function ExportarView() {
           type="button"
           onClick={() => void handleExport()}
           disabled={exporting || loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--navy-primary)] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[var(--navy-hover)] disabled:cursor-not-allowed disabled:bg-[#A0AEC0]"
         >
           {exporting ? (
             <>

@@ -1,4 +1,5 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
+import type { CSSProperties } from "react";
 import { Ban, Pin } from "lucide-react";
 import { getContrastTextColor } from "../../lib/colors";
 import { DIAS, HORAS, getInitials } from "../../lib/format";
@@ -121,6 +122,7 @@ export function HorarioGrid({
                   return (
                     <SlotCell
                       key={`${dia}-${hora}`}
+                      animationDelayMs={Math.round(((hora - 1) * 5 + dia - 1) * 150 / 39)}
                       mode={mode}
                       dia={dia}
                       hora={hora}
@@ -147,6 +149,7 @@ export function HorarioGrid({
 
 function SlotCell({
   mode,
+  animationDelayMs,
   dia,
   hora,
   cells,
@@ -160,6 +163,7 @@ function SlotCell({
   onSelect,
 }: {
   mode: HorarioViewMode;
+  animationDelayMs: number;
   dia: number;
   hora: number;
   cells: CeldaVersion[];
@@ -198,7 +202,8 @@ function SlotCell({
       ref={setNodeRef}
       onClick={onSelect}
       title={conflictHint ?? undefined}
-      className={`h-16 border-l border-[var(--border-soft)] p-1.5 align-middle transition-colors ${
+      style={{ "--stagger-delay": `${animationDelayMs}ms` } as CSSProperties}
+      className={`motion-grid-cell h-16 border-l border-[var(--border-soft)] p-1.5 align-middle transition-colors ${
         primary ? "bg-white" : "empty-slot-pattern"
       } ${editable ? "cursor-pointer" : "cursor-default"} ${dropRingClass}`}
     >
@@ -294,7 +299,7 @@ function DraggableCellCard({
               : cell.grupo_id}
         </span>
         {isPinned && (
-          <Pin className="h-3 w-3 shrink-0 fill-current text-blue-900" />
+          <Pin className="h-3 w-3 shrink-0 fill-current text-[var(--text-main)]" />
         )}
       </div>
 

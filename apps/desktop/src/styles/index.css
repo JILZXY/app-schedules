@@ -1,14 +1,135 @@
 @import "tailwindcss";
 
 :root {
-  --bg-app: #f6f5f2;
+  --bg-app: #FAF7F2;
   --bg-card: #ffffff;
-  --navy-primary: #0f213a;
-  --navy-hover: #173054;
-  --border-soft: #e5e2dc;
-  --text-main: #1b2430;
-  --text-muted: #647082;
+  --navy-primary: #101E3C;
+  --navy-hover: #1A2D50;
+  --border-soft: #EDE8DF;
+  --text-main: #1A202C;
+  --text-muted: #6B7280;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@theme {
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+}
+
+.shadow-xs {
+  box-shadow: 0 1px 3px rgba(16, 30, 60, 0.08);
+}
+
+:root {
+  --motion-spring: cubic-bezier(0.2, 0.8, 0.2, 1.08);
+}
+
+.screen-enter {
+  animation: screen-enter 210ms var(--motion-spring) both;
+}
+
+.nav-indicator {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.25rem;
+  left: 0.25rem;
+  height: 2rem;
+  border-radius: 0.75rem;
+  background: var(--navy-primary);
+  box-shadow: 0 1px 3px rgba(16, 30, 60, 0.08);
+  transition: transform 220ms var(--motion-spring);
+  pointer-events: none;
+}
+
+.view-tabs-indicator {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  width: calc((100% - 0.5rem) / 3);
+  border-radius: 0.75rem;
+  background: var(--navy-primary);
+  box-shadow: 0 1px 3px rgba(16, 30, 60, 0.08);
+  transition: transform 220ms var(--motion-spring);
+  pointer-events: none;
+}
+
+@keyframes screen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stagger-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.motion-stagger-list > * {
+  animation: stagger-pop 180ms var(--motion-spring) both;
+}
+
+.motion-stagger-list > :nth-child(1) { animation-delay: 0ms; }
+.motion-stagger-list > :nth-child(2) { animation-delay: 12ms; }
+.motion-stagger-list > :nth-child(3) { animation-delay: 24ms; }
+.motion-stagger-list > :nth-child(4) { animation-delay: 36ms; }
+.motion-stagger-list > :nth-child(5) { animation-delay: 48ms; }
+.motion-stagger-list > :nth-child(6) { animation-delay: 60ms; }
+.motion-stagger-list > :nth-child(7) { animation-delay: 72ms; }
+.motion-stagger-list > :nth-child(8) { animation-delay: 84ms; }
+.motion-stagger-list > :nth-child(9) { animation-delay: 96ms; }
+.motion-stagger-list > :nth-child(10) { animation-delay: 108ms; }
+.motion-stagger-list > :nth-child(11) { animation-delay: 120ms; }
+.motion-stagger-list > :nth-child(12) { animation-delay: 132ms; }
+.motion-stagger-list > :nth-child(n + 13) { animation-delay: 144ms; }
+
+.motion-grid-cell {
+  animation: stagger-pop 180ms var(--motion-spring) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled) {
+    transition: transform 180ms var(--motion-spring);
+  }
+
+  button:not(:disabled):hover,
+  main [class~="shadow-xs"]:not(button):hover,
+  .motion-card:hover {
+    transform: scale(1.02);
+  }
+
+  main [class~="shadow-xs"]:not(button),
+  .motion-card {
+    transition: transform 180ms var(--motion-spring);
+  }
+}
+
+[data-motion-paused="true"] *,
+[data-motion-paused="true"] *::before,
+[data-motion-paused="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 html,
@@ -27,7 +148,7 @@ body,
     -45deg,
     transparent,
     transparent 6px,
-    rgba(15, 33, 58, 0.035) 6px,
-    rgba(15, 33, 58, 0.035) 12px
+    rgba(16, 30, 60, 0.035) 6px,
+    rgba(16, 30, 60, 0.035) 12px
   );
 }

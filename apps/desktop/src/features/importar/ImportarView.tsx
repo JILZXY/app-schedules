@@ -9,6 +9,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Button } from "../../components/ui/Button";
+import { useAppStore } from "../../app/store";
 import {
   ejecutarImportacion,
   generarPlantillaImportacion,
@@ -62,6 +63,7 @@ const TIPOS_CARGA: ReadonlyArray<{
 ];
 
 export function ImportarView() {
+  const setMotionPause = useAppStore((s) => s.setMotionPause);
   const [tipo, setTipo] = useState<ImportTipo>("completo");
   const [ruta, setRuta] = useState<string>("");
   const [hojaUnica, setHojaUnica] = useState<string>("");
@@ -203,6 +205,7 @@ export function ImportarView() {
 
   async function handleImport() {
     if (!preview || preview.tiene_errores_bloqueantes || !ruta) return;
+    setMotionPause("importacion", true);
     setImporting(true);
     setError(null);
     setNotice(null);
@@ -221,6 +224,7 @@ export function ImportarView() {
       setError(String(err));
     } finally {
       setImporting(false);
+      setMotionPause("importacion", false);
     }
   }
 
@@ -391,7 +395,7 @@ export function ImportarView() {
                   <code>{preview.separador}</code>
                 </span>
               )}
-              <span className="rounded-full bg-blue-50 px-3 py-1 font-semibold text-blue-800">
+              <span className="rounded-full bg-[var(--bg-app)] px-3 py-1 font-semibold text-[var(--text-main)]">
                 {preview.resumen_entidades.encuentros} encuentros ·{" "}
                 {preview.resumen_entidades.grupos} grupos ·{" "}
                 {preview.resumen_entidades.asignaturas} asignaturas ·{" "}
@@ -656,7 +660,7 @@ function HojaPreviewCard({
                   <th className="px-3 py-1.5">Motivo</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="motion-stagger-list">
                 {hojaPreview.errores.map((err, idx) => (
                   <tr
                     key={idx}
@@ -689,7 +693,7 @@ function HojaPreviewCard({
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="motion-stagger-list">
                 {hojaPreview.muestra.map((row, idx) => (
                   <tr
                     key={idx}
@@ -724,7 +728,7 @@ function StatBox({
       <div className="mt-1 text-[11px] text-[var(--text-muted)]">
         Nuevos: <strong className="text-emerald-700">{stats.nuevos}</strong> ·
         Actualizados:{" "}
-        <strong className="text-blue-700">{stats.actualizados}</strong> · Sin
+        <strong className="text-[var(--text-main)]">{stats.actualizados}</strong> · Sin
         cambios: <strong>{stats.sin_cambios}</strong>
       </div>
     </div>

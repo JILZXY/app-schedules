@@ -141,7 +141,7 @@ export function DetailPanel({
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                 isPinned
-                  ? "bg-blue-50 text-blue-800"
+                  ? "bg-[var(--bg-app)] text-[var(--text-main)]"
                   : "bg-[#faf9f6] text-[var(--text-muted)]"
               }`}
             >
