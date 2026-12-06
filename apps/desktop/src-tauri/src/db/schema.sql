@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS encuentros (
     asignatura_id   TEXT NOT NULL REFERENCES asignaturas(id) ON DELETE CASCADE,
     docente_id      TEXT NOT NULL REFERENCES docentes(id) ON DELETE RESTRICT,
     horas_semanales INTEGER NOT NULL CHECK (horas_semanales BETWEEN 1 AND 40),
+    es_tutoria      INTEGER NOT NULL DEFAULT 0 CHECK (es_tutoria IN (0, 1)),
+    grupo_acoplado_id TEXT REFERENCES grupos(id) ON DELETE SET NULL,
     UNIQUE (grupo_id, asignatura_id)
 );
 

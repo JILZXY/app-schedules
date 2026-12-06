@@ -20,6 +20,8 @@ class SolverEncuentroInput(TypedDict):
     docente: str
     horas: int
     slots_permitidos: list[SolverSlot]
+    es_tutoria: NotRequired[bool]
+    grupo_acoplado_id: NotRequired[str | None]
 
 
 class SolverPesos(TypedDict, total=False):

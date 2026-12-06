@@ -8,10 +8,10 @@ use tauri::State;
 
 use crate::db::DbState;
 
-/// Misma paleta que apps/desktop/src/lib/colors.ts (10 tonos pastel del diseño visual).
+/// Misma paleta que apps/desktop/src/lib/colors.ts.
 const COLOR_PALETTE: &[&str] = &[
-    "#F2C6C6", "#F5D9A8", "#C8E6C9", "#B3D9F2", "#D9C8F2",
-    "#F2E6B3", "#BFE8E0", "#F2B8D0", "#C6D6F2", "#E8D5B5",
+    "#05B2DC", "#E8AA14", "#9FD356", "#F07167", "#B69AF4",
+    "#62C8A5", "#F28A4B", "#E974A6", "#7FA7F5", "#C9C85D",
 ];
 
 static ID_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -164,6 +164,8 @@ pub struct EncuentroView {
     pub docente_nombre: String,
     pub docente_color: String,
     pub horas_semanales: i32,
+    pub es_tutoria: bool,
+    pub grupo_acoplado_id: Option<String>,
     pub periodo_valido: bool,
     pub slots_factibles: i32,
 }
@@ -174,6 +176,10 @@ pub struct EncuentroInput {
     pub asignatura_id: String,
     pub docente_id: String,
     pub horas_semanales: i32,
+    #[serde(default)]
+    pub es_tutoria: bool,
+    #[serde(default)]
+    pub grupo_acoplado_id: Option<String>,
     pub forzar_periodo: Option<bool>,
 }
 
@@ -811,6 +817,30 @@ fn validate_encuentro_business_rules(
     let grupo_periodo =
         grupo_periodo.ok_or_else(|| format!("No se encontró el grupo '{}'.", input.grupo_id))?;
 
+    if let Some(host_id) = input
+        .grupo_acoplado_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+    {
+        let host_periodo: Option<String> = conn
+            .query_row(
+                "SELECT periodo FROM grupos WHERE id = ?1",
+                params![host_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(map_sqlite_err)?;
+        let host_periodo = host_periodo
+            .ok_or_else(|| format!("No se encontró el grupo anfitrión '{host_id}'."))?;
+        if host_id == input.grupo_id.as_str() {
+            return Err("El grupo anfitrión debe ser distinto del grupo de origen.".to_string());
+        }
+        if normalize_periodo(&host_periodo)?.1 == normalize_periodo(&grupo_periodo)?.1 {
+            return Err("El grupo anfitrión debe pertenecer a otro periodo.".to_string());
+        }
+    }
+
     let asig_row: Option<(String, String)> = conn
         .query_row(
             "SELECT nombre, periodos FROM asignaturas WHERE id = ?1",
@@ -886,7 +916,7 @@ fn fetch_encuentro_view(conn: &Connection, id: &str) -> Result<EncuentroView, St
             "SELECT e.id, e.grupo_id, g.periodo,
                     e.asignatura_id, a.nombre, a.color, a.periodos,
                     e.docente_id, d.nombre, d.color,
-                    e.horas_semanales
+                    e.horas_semanales, e.es_tutoria, e.grupo_acoplado_id
              FROM encuentros e
              JOIN grupos g ON g.id = e.grupo_id
              JOIN asignaturas a ON a.id = e.asignatura_id
@@ -906,6 +936,8 @@ fn fetch_encuentro_view(conn: &Connection, id: &str) -> Result<EncuentroView, St
                     r.get::<_, String>(8)?,
                     r.get::<_, String>(9)?,
                     r.get::<_, i32>(10)?,
+                    r.get::<_, bool>(11)?,
+                    r.get::<_, Option<String>>(12)?,
                 ))
             },
         )
@@ -923,6 +955,8 @@ fn fetch_encuentro_view(conn: &Connection, id: &str) -> Result<EncuentroView, St
         docente_nombre,
         docente_color,
         horas_semanales,
+        es_tutoria,
+        grupo_acoplado_id,
     ) = row;
     let asignatura_periodos = parse_periodos_json(&periodos_raw);
     let (_, grp_periodo_num) = normalize_periodo(&grupo_periodo)?;
@@ -942,6 +976,8 @@ fn fetch_encuentro_view(conn: &Connection, id: &str) -> Result<EncuentroView, St
         docente_nombre,
         docente_color,
         horas_semanales,
+        es_tutoria,
+        grupo_acoplado_id,
         periodo_valido,
         slots_factibles,
     })
@@ -988,14 +1024,16 @@ pub fn create_encuentro_db(
     validate_encuentro_business_rules(conn, None, &input)?;
     let id = generate_id("enc");
     conn.execute(
-        "INSERT INTO encuentros (id, grupo_id, asignatura_id, docente_id, horas_semanales)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO encuentros (id, grupo_id, asignatura_id, docente_id, horas_semanales, es_tutoria, grupo_acoplado_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             &id,
             &input.grupo_id,
             &input.asignatura_id,
             &input.docente_id,
-            input.horas_semanales
+            input.horas_semanales,
+            input.es_tutoria,
+            input.grupo_acoplado_id.as_deref()
         ],
     )
     .map_err(map_sqlite_err)?;
@@ -1019,13 +1057,16 @@ pub fn update_encuentro_db(
     validate_encuentro_business_rules(conn, Some(id), &input)?;
     conn.execute(
         "UPDATE encuentros
-         SET grupo_id = ?1, asignatura_id = ?2, docente_id = ?3, horas_semanales = ?4
-         WHERE id = ?5",
+         SET grupo_id = ?1, asignatura_id = ?2, docente_id = ?3, horas_semanales = ?4,
+             es_tutoria = ?5, grupo_acoplado_id = ?6
+         WHERE id = ?7",
         params![
             &input.grupo_id,
             &input.asignatura_id,
             &input.docente_id,
             input.horas_semanales,
+            input.es_tutoria,
+            input.grupo_acoplado_id.as_deref(),
             id
         ],
     )
@@ -1436,6 +1477,8 @@ mod tests {
                     asignatura_id: asigs[idx].id.clone(),
                     docente_id: docentes[idx].id.clone(),
                     horas_semanales: *horas,
+                    es_tutoria: false,
+                    grupo_acoplado_id: None,
                     forzar_periodo: None,
                 },
             )
@@ -1507,6 +1550,8 @@ mod tests {
                 asignatura_id: a7.id.clone(),
                 docente_id: d.id.clone(),
                 horas_semanales: 6,
+                es_tutoria: false,
+                grupo_acoplado_id: None,
                 forzar_periodo: None,
             },
         )

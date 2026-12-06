@@ -216,6 +216,31 @@ class ImportadorTests(unittest.TestCase):
             self.assertEqual(res["resumen_entidades"]["encuentros"], 2)
             self.assertEqual(len(res["resumen_entidades"]["docentes_sin_disponibilidad"]), 2)
 
+    def test_importa_tipo_tutoria_y_grupo_anfitrion_opcionales(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            xlsx_path = os.path.join(tmp, "h11_h12.xlsx")
+            write_xlsx_helper(
+                xlsx_path,
+                [(
+                    "GRUPO_ASIG",
+                    ["PE", "PERIODO", "GRUPO", "ASIGNATURA", "DOCENTE", "HORAS", "TIPO", "GRUPO_ACOPLADO"],
+                    [
+                        ["IT2iD", "03", "A", "Tutoría Grupal", "Docente Uno", 1, "TUTORIA", ""],
+                        ["IT2iD", "03", "A", "Cálculo Integral", "Docente Dos", 5, "", "IT2iD.05.A"],
+                        ["IT2iD", "03", "B", "Tutoría para rezago", "Docente Tres", 1, "", ""],
+                    ],
+                )],
+            )
+
+            res = importador.inspect_file({"ruta": xlsx_path, "tipo": "encuentros"})
+            self.assertTrue(res["ok"], res["errores_bloqueantes"])
+            tutoring, coupled, inferred_tutoring = res["registros"]["encuentros"]
+            self.assertTrue(tutoring["es_tutoria"])
+            self.assertIsNone(tutoring["grupo_acoplado_id"])
+            self.assertFalse(coupled["es_tutoria"])
+            self.assertEqual(coupled["grupo_acoplado_id"], "IT2iD.05.A")
+            self.assertTrue(inferred_tutoring["es_tutoria"])
+
     def test_rechaza_xls_antiguo_y_genera_plantillas(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             xls_path = os.path.join(tmp, "viejo.xls")

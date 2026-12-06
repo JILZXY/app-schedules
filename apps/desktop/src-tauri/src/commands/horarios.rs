@@ -209,6 +209,141 @@ fn check_target_slot_conflicts(
         ));
     }
 
+    let host_id: Option<String> = conn
+        .query_row(
+            "SELECT grupo_acoplado_id FROM encuentros WHERE id = ?1",
+            params![encuentro_id],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+
+    if let Some(host_id) = host_id.as_deref() {
+        let host_class: Option<String> = conn
+            .query_row(
+                "SELECT a.nombre
+                 FROM celdas c JOIN encuentros e ON e.id = c.encuentro_id
+                 JOIN asignaturas a ON a.id = e.asignatura_id
+                 WHERE c.version_id = ?1 AND e.grupo_id = ?2 AND c.dia = ?3 AND c.hora = ?4
+                 LIMIT 1",
+                params![version_id, host_id, dia, hora],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if let Some(subject) = host_class {
+            return Err(format!(
+                "H12 (acoplamiento): el grupo anfitrión {host_id} ya tiene '{subject}' en día {dia}, hora {hora}."
+            ));
+        }
+
+        let other_coupled: Option<(String, String)> = conn
+            .query_row(
+                "SELECT e.id, a.nombre
+                 FROM celdas c JOIN encuentros e ON e.id = c.encuentro_id
+                 JOIN asignaturas a ON a.id = e.asignatura_id
+                 WHERE c.version_id = ?1 AND e.grupo_acoplado_id = ?2
+                   AND c.dia = ?3 AND c.hora = ?4 AND e.id <> ?5
+                 LIMIT 1",
+                params![version_id, host_id, dia, hora, encuentro_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if let Some((_, subject)) = other_coupled {
+            return Err(format!(
+                "H12 (acoplamiento): otra clase acoplada a {host_id} ya ocupa el día {dia}, hora {hora} ('{subject}')."
+            ));
+        }
+    }
+
+    let hosted_class: Option<(String, String)> = conn
+        .query_row(
+            "SELECT e.grupo_acoplado_id, a.nombre
+             FROM celdas c JOIN encuentros e ON e.id = c.encuentro_id
+             JOIN asignaturas a ON a.id = e.asignatura_id
+             WHERE c.version_id = ?1 AND e.grupo_acoplado_id = ?2
+               AND c.dia = ?3 AND c.hora = ?4 AND e.id <> ?5
+             LIMIT 1",
+            params![version_id, grupo_id, dia, hora, encuentro_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    if let Some((host, subject)) = hosted_class {
+        return Err(format!(
+            "H12 (acoplamiento): {grupo_id} es anfitrión de '{subject}' acoplada a {host} en día {dia}, hora {hora}."
+        ));
+    }
+
+    let remove_slot = ignore_source.filter(|(source_day, _)| *source_day == dia);
+    validate_group_day_tutoria(
+        conn,
+        version_id,
+        grupo_id,
+        dia,
+        remove_slot.map(|_| encuentro_id),
+        remove_slot.map(|(_, source_hour)| source_hour),
+        Some((encuentro_id, hora)),
+    )?;
+
+    Ok(())
+}
+
+fn validate_group_day_tutoria(
+    conn: &Connection,
+    version_id: &str,
+    grupo_id: &str,
+    dia: i32,
+    removed_encuentro: Option<&str>,
+    removed_hora: Option<i32>,
+    added: Option<(&str, i32)>,
+) -> Result<(), String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT c.hora, e.id, e.es_tutoria
+             FROM celdas c JOIN encuentros e ON e.id = c.encuentro_id
+             WHERE c.version_id = ?1 AND e.grupo_id = ?2 AND c.dia = ?3",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![version_id, grupo_id, dia], |r| {
+            Ok((r.get::<_, i32>(0)?, r.get::<_, String>(1)?, r.get::<_, bool>(2)?))
+        })
+        .map_err(|e| e.to_string())?;
+    let mut classes = Vec::new();
+    for row in rows {
+        let (hour, id, is_tutoria) = row.map_err(|e| e.to_string())?;
+        if removed_encuentro == Some(id.as_str()) && removed_hora == Some(hour) {
+            continue;
+        }
+        classes.push((hour, id, is_tutoria));
+    }
+    drop(stmt);
+    if let Some((id, hour)) = added {
+        let is_tutoria: bool = conn
+            .query_row(
+                "SELECT es_tutoria FROM encuentros WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        classes.push((hour, id.to_string(), is_tutoria));
+    }
+
+    for (hour, id, is_tutoria) in &classes {
+        if !is_tutoria {
+            continue;
+        }
+        let has_before = classes.iter().any(|(other_hour, other_id, _)| {
+            other_id != id && other_hour < hour
+        });
+        let has_after = classes.iter().any(|(other_hour, other_id, _)| {
+            other_id != id && other_hour > hour
+        });
+        if !has_before || !has_after {
+            return Err("La tutoría no puede ser la primera ni la última clase del día".to_string());
+        }
+    }
     Ok(())
 }
 
@@ -429,6 +564,18 @@ pub fn mover_celda_db(
         Some((from_dia, from_hora)),
     )?;
 
+    if from_dia != to_dia {
+        validate_group_day_tutoria(
+            conn,
+            version_id,
+            &grupo_id,
+            from_dia,
+            Some(encuentro_id),
+            Some(from_hora),
+            None,
+        )?;
+    }
+
     conn.execute(
         "UPDATE celdas SET dia = ?1, hora = ?2
          WHERE version_id = ?3 AND encuentro_id = ?4 AND dia = ?5 AND hora = ?6",
@@ -448,6 +595,25 @@ pub fn quitar_celda_db(
 ) -> Result<HorarioContextoVersion, String> {
     ensure_version_borrador(conn, version_id)?;
     validate_slot_coords(dia, hora)?;
+
+    let grupo_id: Option<String> = conn
+        .query_row(
+            "SELECT grupo_id FROM encuentros WHERE id = ?1",
+            params![encuentro_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    let grupo_id = grupo_id.ok_or_else(|| format!("No se encontró el encuentro '{encuentro_id}'."))?;
+    validate_group_day_tutoria(
+        conn,
+        version_id,
+        &grupo_id,
+        dia,
+        Some(encuentro_id),
+        Some(hora),
+        None,
+    )?;
 
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
     let affected = tx
@@ -856,6 +1022,8 @@ mod tests {
                 asignatura_id: a1.id.clone(),
                 docente_id: d1.id.clone(),
                 horas_semanales: 4,
+                es_tutoria: false,
+                grupo_acoplado_id: None,
                 forzar_periodo: None,
             },
         )
@@ -867,6 +1035,8 @@ mod tests {
                 asignatura_id: a2.id.clone(),
                 docente_id: d2.id.clone(),
                 horas_semanales: 4,
+                es_tutoria: false,
+                grupo_acoplado_id: None,
                 forzar_periodo: None,
             },
         )
@@ -878,6 +1048,8 @@ mod tests {
                 asignatura_id: a1.id,
                 docente_id: d1.id,
                 horas_semanales: 4,
+                es_tutoria: false,
+                grupo_acoplado_id: None,
                 forzar_periodo: None,
             },
         )

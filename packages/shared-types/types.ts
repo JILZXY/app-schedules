@@ -72,6 +72,8 @@ export interface Encuentro {
   docente_nombre: string;
   docente_color: string;
   horas_semanales: number;
+  es_tutoria: boolean;
+  grupo_acoplado_id: string | null;
   periodo_valido: boolean;
   slots_factibles: number;
 }
@@ -81,6 +83,8 @@ export interface EncuentroInput {
   asignatura_id: string;
   docente_id: string;
   horas_semanales: number;
+  es_tutoria?: boolean;
+  grupo_acoplado_id?: string | null;
   forzar_periodo?: boolean | null;
 }
 
@@ -157,6 +161,8 @@ export interface SolverEncuentroInput {
   asignatura: string;
   docente: string;
   horas: number;
+  es_tutoria?: boolean;
+  grupo_acoplado_id?: string | null;
   slots_permitidos: SolverSlot[];
 }
 
@@ -277,6 +283,8 @@ export interface CeldaVersion {
   docente_id: string;
   docente_nombre: string;
   docente_color: string;
+  es_tutoria: boolean;
+  grupo_acoplado_id: string | null;
   dia: number;
   hora: number;
 }

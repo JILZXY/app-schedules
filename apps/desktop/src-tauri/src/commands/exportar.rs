@@ -521,6 +521,8 @@ mod tests {
                     asignatura_id: asig.id.clone(),
                     docente_id: doc.id.clone(),
                     horas_semanales: hrs,
+                    es_tutoria: false,
+                    grupo_acoplado_id: None,
                     forzar_periodo: None,
                 },
             )

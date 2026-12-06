@@ -35,6 +35,8 @@ pub struct SolverEncuentroInput {
     pub asignatura: String,
     pub docente: String,
     pub horas: i32,
+    pub es_tutoria: bool,
+    pub grupo_acoplado_id: Option<String>,
     pub slots_permitidos: Vec<[i32; 2]>,
 }
 
@@ -135,6 +137,8 @@ pub struct CeldaVersion {
     pub docente_id: String,
     pub docente_nombre: String,
     pub docente_color: String,
+    pub es_tutoria: bool,
+    pub grupo_acoplado_id: Option<String>,
     pub dia: i32,
     pub hora: i32,
 }
@@ -190,7 +194,7 @@ pub fn build_solver_input_from_db(
             "SELECT e.id, e.grupo_id, g.periodo,
                     e.asignatura_id, a.nombre, a.periodos,
                     e.docente_id, d.nombre,
-                    e.horas_semanales
+                    e.horas_semanales, e.es_tutoria, e.grupo_acoplado_id
              FROM encuentros e
              JOIN grupos g ON g.id = e.grupo_id
              JOIN asignaturas a ON a.id = e.asignatura_id
@@ -211,6 +215,8 @@ pub fn build_solver_input_from_db(
                 r.get::<_, String>(6)?,
                 r.get::<_, String>(7)?,
                 r.get::<_, i32>(8)?,
+                r.get::<_, bool>(9)?,
+                r.get::<_, Option<String>>(10)?,
             ))
         })
         .map_err(|e| e.to_string())?;
@@ -223,7 +229,7 @@ pub fn build_solver_input_from_db(
     let mut docentes_disponibilidad = HashMap::new();
 
     for row in raw_rows {
-        let (enc_id, grupo_id, grupo_periodo, asig_id, asig_nombre, periodos_raw, doc_id, doc_nombre, horas) =
+        let (enc_id, grupo_id, grupo_periodo, asig_id, asig_nombre, periodos_raw, doc_id, doc_nombre, horas, es_tutoria, grupo_acoplado_id) =
             row.map_err(|e| e.to_string())?;
 
         let asig_periodos = parse_periodos_json(&periodos_raw);
@@ -270,6 +276,8 @@ pub fn build_solver_input_from_db(
             asignatura: asig_nombre,
             docente: doc_nombre,
             horas,
+            es_tutoria,
+            grupo_acoplado_id,
             slots_permitidos,
         });
     }
@@ -504,6 +512,7 @@ pub fn get_celdas_version_db(
             "SELECT c.encuentro_id, e.grupo_id,
                     e.asignatura_id, a.nombre, a.color,
                     e.docente_id, d.nombre, d.color,
+                    e.es_tutoria, e.grupo_acoplado_id,
                     c.dia, c.hora
              FROM celdas c
              JOIN encuentros e ON e.id = c.encuentro_id
@@ -525,8 +534,10 @@ pub fn get_celdas_version_db(
                 docente_id: r.get(5)?,
                 docente_nombre: r.get(6)?,
                 docente_color: r.get(7)?,
-                dia: r.get(8)?,
-                hora: r.get(9)?,
+                es_tutoria: r.get(8)?,
+                grupo_acoplado_id: r.get(9)?,
+                dia: r.get(10)?,
+                hora: r.get(11)?,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -681,6 +692,8 @@ mod tests {
                 asignatura_id: a.id,
                 docente_id: d.id,
                 horas_semanales: 4,
+                es_tutoria: false,
+                grupo_acoplado_id: None,
                 forzar_periodo: None,
             },
         )

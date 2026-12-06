@@ -77,12 +77,133 @@ def assert_hard_constraints(
             divided_days += 1
     testcase.assertEqual(result["kpis"]["bloques_divididos_por_dia"], divided_days)
 
+    cells_by_enc = {enc_id: set() for enc_id in enc_by_id}
+    for cell in celdas:
+        cells_by_enc[cell["encuentro"]].add((cell["dia"], cell["hora"]))
+    for enc_id, enc in enc_by_id.items():
+        if enc.get("es_tutoria"):
+            for day, hour in cells_by_enc[enc_id]:
+                other_hours = [
+                    other_hour
+                    for other_id, other in enc_by_id.items()
+                    if other["grupo"] == enc["grupo"] and other_id != enc_id
+                    for other_day, other_hour in cells_by_enc[other_id]
+                    if other_day == day
+                ]
+                testcase.assertTrue(any(h < hour for h in other_hours), f"H11: tutoría {enc_id} es la primera clase del día")
+                testcase.assertTrue(any(h > hour for h in other_hours), f"H11: tutoría {enc_id} es la última clase del día")
+
+        host = enc.get("grupo_acoplado_id")
+        if host:
+            for day, hour in cells_by_enc[enc_id]:
+                testcase.assertFalse(any(
+                    other["grupo"] == host and (day, hour) in cells_by_enc[other_id]
+                    for other_id, other in enc_by_id.items()
+                ), f"H12: {enc_id} coincide con el grupo anfitrión {host}")
+                testcase.assertFalse(any(
+                    other_id != enc_id
+                    and other.get("grupo_acoplado_id") == host
+                    and (day, hour) in cells_by_enc[other_id]
+                    for other_id, other in enc_by_id.items()
+                ), f"H12: dos clases acopladas a {host} coinciden")
+
     # Pins respetados
     for pin in data.get("pins") or []:
         testcase.assertIn((pin["encuentro"], pin["dia"], pin["hora"]), placed_slots)
 
 
 class ModeloSolverTests(unittest.TestCase):
+    def test_h11_tutoria_interior_en_dia_que_empieza_a_las_10_y_termina_a_las_14(self) -> None:
+        data = {
+            "encuentros": [
+                {
+                    "id": "G1-TUT", "grupo": "G1", "asignatura": "Tutoría grupal",
+                    "docente": "DT", "horas": 1, "es_tutoria": True,
+                    "slots_permitidos": [[1, 4]],
+                },
+                {
+                    "id": "G1-ANTES", "grupo": "G1", "asignatura": "Materia inicial",
+                    "docente": "DA", "horas": 1, "slots_permitidos": [[1, 3]],
+                },
+                {
+                    "id": "G1-DESPUES", "grupo": "G1", "asignatura": "Materia final",
+                    "docente": "DB", "horas": 1, "slots_permitidos": [[1, 6]],
+                },
+            ]
+        }
+        res, code = solver_cli.run_from_dict(data)
+        self.assertEqual(code, 0, res["conflictos"])
+        assert_hard_constraints(self, data, res)
+        tutor_cell = next(c for c in res["celdas"] if c["encuentro"] == "G1-TUT")
+        self.assertEqual((tutor_cell["dia"], tutor_cell["hora"]), (1, 4))
+
+    def test_h11_diagnostica_tutoria_fijada_en_un_extremo_del_dia(self) -> None:
+        data = {
+            "encuentros": [
+                {
+                    "id": "G1-TUT", "grupo": "G1", "asignatura": "Tutoría grupal",
+                    "docente": "DT", "horas": 1, "es_tutoria": True,
+                    "slots_permitidos": [[1, 3], [1, 5]],
+                },
+                {
+                    "id": "G1-ANTES", "grupo": "G1", "asignatura": "Materia inicial",
+                    "docente": "DA", "horas": 1, "slots_permitidos": [[1, 4]],
+                },
+                {
+                    "id": "G1-DESPUES", "grupo": "G1", "asignatura": "Materia final",
+                    "docente": "DB", "horas": 1, "slots_permitidos": [[1, 6]],
+                },
+            ],
+            "pins": [{"encuentro": "G1-TUT", "dia": 1, "hora": 3}],
+        }
+        res, code = solver_cli.run_from_dict(data)
+        self.assertEqual(code, 2)
+        self.assertTrue(any(
+            c["tipo"] == "tutoria_sin_dia_valido" and c["entidad"] == "G1-TUT"
+            for c in res["conflictos"]
+        ), res["conflictos"])
+
+    def test_h12_ubica_encuentro_en_hueco_del_anfitrion_sin_duplicarlo(self) -> None:
+        data = {
+            "encuentros": [
+                {
+                    "id": "G3-CALC", "grupo": "G3", "asignatura": "Cálculo Integral",
+                    "docente": "DC", "horas": 1, "grupo_acoplado_id": "G5A",
+                    "slots_permitidos": [[1, 1], [1, 2]],
+                },
+                {
+                    "id": "G5A-ALG", "grupo": "G5A", "asignatura": "Álgebra",
+                    "docente": "DA", "horas": 1, "slots_permitidos": [[1, 1]],
+                },
+            ]
+        }
+        res, code = solver_cli.run_from_dict(data)
+        self.assertEqual(code, 0, res["conflictos"])
+        assert_hard_constraints(self, data, res)
+        coupled_cells = [c for c in res["celdas"] if c["encuentro"] == "G3-CALC"]
+        self.assertEqual(len(coupled_cells), 1)
+        self.assertEqual((coupled_cells[0]["dia"], coupled_cells[0]["hora"]), (1, 2))
+
+    def test_h12_rechaza_dos_acoples_en_el_mismo_slot(self) -> None:
+        one_slot = [[1, 2]]
+        data = {
+            "encuentros": [
+                {
+                    "id": "G3-CALC", "grupo": "G3", "asignatura": "Cálculo Integral",
+                    "docente": "DC", "horas": 1, "grupo_acoplado_id": "G5A",
+                    "slots_permitidos": one_slot,
+                },
+                {
+                    "id": "G4-POO", "grupo": "G4", "asignatura": "Programación Orientada a Objetos",
+                    "docente": "DP", "horas": 1, "grupo_acoplado_id": "G5A",
+                    "slots_permitidos": one_slot,
+                },
+            ]
+        }
+        res, code = solver_cli.run_from_dict(data)
+        self.assertEqual(code, 2)
+        self.assertTrue(any(c["tipo"] == "acople_sin_huecos" for c in res["conflictos"]), res["conflictos"])
+
     def test_h10_impide_bloques_separados_y_diagnostica_encuentro_dia(self) -> None:
         data = {
             "encuentros": [{

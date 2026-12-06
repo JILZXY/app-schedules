@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::Write;
 use std::process::Stdio;
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -106,6 +106,10 @@ struct ImportEncuentroRecord {
     asignatura_norm: String,
     docente_norm: String,
     horas: i32,
+    #[serde(default)]
+    es_tutoria: bool,
+    #[serde(default)]
+    grupo_acoplado_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -498,11 +502,13 @@ fn apply_import_to_db(
         id: String,
         docente_id: String,
         horas: i32,
+        es_tutoria: bool,
+        grupo_acoplado_id: Option<String>,
     }
     let mut enc_by_key: HashMap<(String, String), ExistingEnc> = HashMap::new();
     {
         let mut stmt = tx
-            .prepare("SELECT id, grupo_id, asignatura_id, docente_id, horas_semanales FROM encuentros")
+            .prepare("SELECT id, grupo_id, asignatura_id, docente_id, horas_semanales, es_tutoria, grupo_acoplado_id FROM encuentros")
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |r| {
@@ -512,17 +518,21 @@ fn apply_import_to_db(
                     r.get::<_, String>(2)?,
                     r.get::<_, String>(3)?,
                     r.get::<_, i32>(4)?,
+                    r.get::<_, bool>(5)?,
+                    r.get::<_, Option<String>>(6)?,
                 ))
             })
             .map_err(|e| e.to_string())?;
         for row in rows {
-            let (id, gid, aid, did, horas) = row.map_err(|e| e.to_string())?;
+            let (id, gid, aid, did, horas, es_tutoria, grupo_acoplado_id) = row.map_err(|e| e.to_string())?;
             enc_by_key.insert(
                 (gid, aid),
                 ExistingEnc {
                     id,
                     docente_id: did,
                     horas,
+                    es_tutoria,
+                    grupo_acoplado_id,
                 },
             );
         }
@@ -542,16 +552,56 @@ fn apply_import_to_db(
             )
         })?;
 
+        if let Some(host_id) = e.grupo_acoplado_id.as_deref() {
+            let host_periodo: Option<String> = tx
+                .query_row(
+                    "SELECT periodo FROM grupos WHERE id = ?1",
+                    params![host_id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(|err| err.to_string())?;
+            let host_periodo = host_periodo.ok_or_else(|| {
+                format!("No se encontró el grupo anfitrión '{host_id}' de la materia '{}'.", e.asignatura_norm)
+            })?;
+            let source_periodo: Option<String> = tx
+                .query_row(
+                    "SELECT periodo FROM grupos WHERE id = ?1",
+                    params![&e.grupo_id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(|err| err.to_string())?;
+            let source_periodo = source_periodo.ok_or_else(|| {
+                format!("No se encontró el grupo de origen '{}' al importar el acoplamiento.", e.grupo_id)
+            })?;
+            if host_id == e.grupo_id.as_str()
+                || source_periodo.trim().parse::<i32>().ok()
+                    == host_periodo.trim().parse::<i32>().ok()
+            {
+                return Err(format!(
+                    "El grupo anfitrión '{host_id}' debe ser distinto del grupo de origen '{}' y pertenecer a otro periodo.",
+                    e.grupo_id
+                ));
+            }
+        }
+
         let key = (e.grupo_id.clone(), asig.id.clone());
         if let Some(cur) = enc_by_key.get_mut(&key) {
-            if cur.docente_id != doc.id || cur.horas != e.horas {
+            if cur.docente_id != doc.id
+                || cur.horas != e.horas
+                || cur.es_tutoria != e.es_tutoria
+                || cur.grupo_acoplado_id != e.grupo_acoplado_id
+            {
                 tx.execute(
-                    "UPDATE encuentros SET docente_id = ?1, horas_semanales = ?2 WHERE id = ?3",
-                    params![&doc.id, e.horas, &cur.id],
+                    "UPDATE encuentros SET docente_id = ?1, horas_semanales = ?2, es_tutoria = ?3, grupo_acoplado_id = ?4 WHERE id = ?5",
+                    params![&doc.id, e.horas, e.es_tutoria, e.grupo_acoplado_id.as_deref(), &cur.id],
                 )
                 .map_err(|err| err.to_string())?;
                 cur.docente_id = doc.id.clone();
                 cur.horas = e.horas;
+                cur.es_tutoria = e.es_tutoria;
+                cur.grupo_acoplado_id = e.grupo_acoplado_id.clone();
                 encs_stats.actualizados += 1;
             } else {
                 encs_stats.sin_cambios += 1;
@@ -559,9 +609,9 @@ fn apply_import_to_db(
         } else {
             let id = generate_id("enc");
             tx.execute(
-                "INSERT INTO encuentros (id, grupo_id, asignatura_id, docente_id, horas_semanales)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![&id, &e.grupo_id, &asig.id, &doc.id, e.horas],
+                "INSERT INTO encuentros (id, grupo_id, asignatura_id, docente_id, horas_semanales, es_tutoria, grupo_acoplado_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![&id, &e.grupo_id, &asig.id, &doc.id, e.horas, e.es_tutoria, e.grupo_acoplado_id.as_deref()],
             )
             .map_err(|err| err.to_string())?;
             enc_by_key.insert(
@@ -570,6 +620,8 @@ fn apply_import_to_db(
                     id,
                     docente_id: doc.id.clone(),
                     horas: e.horas,
+                    es_tutoria: e.es_tutoria,
+                    grupo_acoplado_id: e.grupo_acoplado_id.clone(),
                 },
             );
             encs_stats.nuevos += 1;
@@ -824,6 +876,8 @@ mod tests {
                     asignatura_norm: a.nombre_norm.clone(),
                     docente_norm: d.nombre_norm.clone(),
                     horas: if j == 0 { 5 } else { 4 },
+                    es_tutoria: false,
+                    grupo_acoplado_id: None,
                 });
                 doc_i += 1;
             }

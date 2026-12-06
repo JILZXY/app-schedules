@@ -4,6 +4,29 @@ use std::sync::Mutex;
 
 use rusqlite::Connection;
 
+fn ensure_encuentros_columns(conn: &Connection) -> rusqlite::Result<()> {
+    let mut stmt = conn.prepare("PRAGMA table_info(encuentros)")?;
+    let columns: Vec<String> = stmt
+        .query_map([], |row| row.get(1))?
+        .collect::<Result<_, _>>()?;
+    drop(stmt);
+
+    if !columns.iter().any(|name| name == "es_tutoria") {
+        conn.execute_batch(
+            "ALTER TABLE encuentros ADD COLUMN es_tutoria INTEGER NOT NULL DEFAULT 0 CHECK (es_tutoria IN (0, 1));",
+        )?;
+    }
+    if !columns.iter().any(|name| name == "grupo_acoplado_id") {
+        conn.execute_batch(
+            "ALTER TABLE encuentros ADD COLUMN grupo_acoplado_id TEXT REFERENCES grupos(id) ON DELETE SET NULL;",
+        )?;
+    }
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_encuentros_grupo_acoplado ON encuentros(grupo_acoplado_id);",
+    )?;
+    Ok(())
+}
+
 pub struct DbState {
     pub path: PathBuf,
     pub conn: Mutex<Connection>,
@@ -30,6 +53,7 @@ pub fn init_db() -> Result<DbState, Box<dyn std::error::Error>> {
          PRAGMA journal_mode = WAL;",
     )?;
     conn.execute_batch(include_str!("schema.sql"))?;
+    ensure_encuentros_columns(&conn)?;
 
     Ok(DbState {
         path,

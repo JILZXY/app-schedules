@@ -5,6 +5,8 @@ Reglas (01-modelo-matematico.md):
   2. Por encuentro e: |F_e| >= h_e.
   3. Por grupo g: sum_{e de g} h_e <= 40 y |union F_e| >= sum h_e.
   4. Consistencia de pins (slots válidos, dentro de F_e, sin choques).
+  5. H11: tutorías entre otras clases del grupo, en el mismo día.
+  6. H12: carga y relaciones de acoplamiento posibles y sin ciclos.
 
 Si alguna verificación falla, devuelve los conflictos exactos y NO se ejecuta CP-SAT.
 """
@@ -111,6 +113,145 @@ def prechequear_factibilidad(data: dict[str, Any]) -> list[dict[str, Any]]:
         docente_union_slots[docente].update(slots_e)
         grupo_carga[grupo] += horas
         grupo_union_slots[grupo].update(slots_e)
+
+    # H11: cada hora elegida para tutoría debe tener otra clase del mismo
+    # grupo antes y después ese día. Este pre-chequeo detecta tutorías sin
+    # ninguna hora candidata aunque el resto del grupo sí sea programable.
+    for enc in encuentros:
+        if not enc.get("es_tutoria", False):
+            continue
+        enc_id = str(enc["id"])
+        grupo = str(enc["grupo"])
+        other_ids = [
+            str(other["id"])
+            for other in encuentros
+            if str(other["grupo"]) == grupo and str(other["id"]) != enc_id
+        ]
+        has_candidate_day = any(
+            any(
+                d_other == dia and h_other < hora
+                for other_id in other_ids
+                for d_other, h_other in effective_slots[other_id]
+            )
+            and any(
+                d_other == dia and h_other > hora
+                for other_id in other_ids
+                for d_other, h_other in effective_slots[other_id]
+            )
+            for dia, hora in effective_slots[enc_id]
+        )
+        if not has_candidate_day:
+            conflictos.append({
+                "tipo": "tutoria_sin_dia_valido",
+                "entidad": enc_id,
+                "detalle": (
+                    f"H11: la tutoría '{enc['asignatura']}' del grupo {grupo} no tiene ningún slot permitido "
+                    "con al menos otra clase del grupo antes y otra después ese día."
+                ),
+                "requerido": 1,
+                "disponible": 0,
+                "faltante": 1,
+            })
+
+    # H12: valida los anfitriones y calcula la carga adicional que ocuparán.
+    host_load: dict[str, int] = defaultdict(int)
+    edges: dict[str, set[str]] = defaultdict(set)
+    enc_by_group: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for enc in encuentros:
+        enc_by_group[str(enc["grupo"])].append(enc)
+    for enc in encuentros:
+        source = str(enc["grupo"])
+        host_raw = enc.get("grupo_acoplado_id")
+        host = str(host_raw).strip() if host_raw else ""
+        if not host:
+            continue
+        if host == source:
+            conflictos.append({
+                "tipo": "acople_mismo_grupo",
+                "entidad": str(enc["id"]),
+                "detalle": f"H12: el grupo anfitrión '{host}' debe ser distinto del grupo de origen '{source}'.",
+                "requerido": None,
+                "disponible": None,
+                "faltante": None,
+            })
+            continue
+        edges[source].add(host)
+        host_load[host] += int(enc["horas"])
+        available = max(0, 40 - grupo_carga.get(host, 0))
+        if available < int(enc["horas"]):
+            conflictos.append({
+                "tipo": "grupo_anfitrion_sin_huecos",
+                "entidad": str(enc["id"]),
+                "detalle": (
+                    f"H12: el grupo anfitrión '{host}' tiene {available} h libres "
+                    f"y el encuentro '{enc['asignatura']}' requiere {int(enc['horas'])} h."
+                ),
+                "requerido": int(enc["horas"]),
+                "disponible": available,
+                "faltante": int(enc["horas"]) - available,
+            })
+
+        duplicate = next((
+            own for own in enc_by_group.get(host, [])
+            if str(own["asignatura"]).strip().casefold()
+            == str(enc["asignatura"]).strip().casefold()
+        ), None)
+        if duplicate is not None:
+            enc.setdefault("advertencias", []).append(
+                f"H12: el anfitrión '{host}' ya tiene '{enc['asignatura']}' como encuentro propio; revisa si el acoplamiento es intencional."
+            )
+
+    for host, added_hours in sorted(host_load.items()):
+        total = grupo_carga.get(host, 0) + added_hours
+        if total > 40 and not any(
+            c["tipo"] == "grupo_anfitrion_sin_huecos" and c["entidad"] in {
+                str(e["id"]) for e in encuentros
+                if str(e.get("grupo_acoplado_id") or "").strip() == host
+            }
+            for c in conflictos
+        ):
+            conflictos.append({
+                "tipo": "grupo_anfitrion_sin_huecos",
+                "entidad": host,
+                "detalle": (
+                    f"H12: el grupo anfitrión '{host}' sumaría {total} h de clases propias y acopladas; "
+                    "su límite es 40 h semanales."
+                ),
+                "requerido": 40,
+                "disponible": total,
+                "faltante": total - 40,
+            })
+
+    # Una ruta de acoplamientos no puede regresar a un grupo ya visitado.
+    state: dict[str, int] = {}
+    path: list[str] = []
+    reported_cycles: set[tuple[str, ...]] = set()
+
+    def visit_group(group: str) -> None:
+        state[group] = 1
+        path.append(group)
+        for host in sorted(edges.get(group, set())):
+            if state.get(host) == 1:
+                cycle = path[path.index(host):] + [host]
+                normalized = tuple(sorted(set(cycle)))
+                if normalized not in reported_cycles:
+                    reported_cycles.add(normalized)
+                    conflictos.append({
+                        "tipo": "ciclo_acoplamiento",
+                        "entidad": group,
+                        "detalle": f"H12: el ciclo de acoplamientos {' → '.join(cycle)} no está permitido.",
+                        "requerido": None,
+                        "disponible": None,
+                        "faltante": None,
+                    })
+            elif state.get(host, 0) == 0:
+                visit_group(host)
+        path.pop()
+        state[group] = 2
+
+    for group in sorted(set(edges) | {host for hosts in edges.values() for host in hosts}):
+        if state.get(group, 0) == 0:
+            visit_group(group)
 
     # 1. Pre-chequeo por docente: suma de disponibilidad >= carga(d)
     docentes_disp_raw: dict[str, list[list[int]]] = data.get("docentes_disponibilidad") or {}

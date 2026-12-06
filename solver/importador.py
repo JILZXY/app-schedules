@@ -324,6 +324,8 @@ FIELD_ALIASES: dict[str, dict[str, list[str]]] = {
         "docente": ["NOMBRECOMPLETO", "DOCENTE", "PROFESOR", "MAESTRO", "NOMBREDOCENTE"],
         "horas": ["HS", "HORAS", "HORASSEMANALES", "HORASCLASE", "CARGA"],
         "contrato": ["DOCENTECONTRATO", "CONTRATO", "TIPOCONTRATO"],
+        "tipo": ["TIPO"],
+        "grupo_acoplado": ["GRUPOACOPLADO"],
     },
     "docentes_disponibilidad": {
         "apellidos": ["APELLIDOS", "APELLIDO"],
@@ -365,7 +367,7 @@ FIELD_ALIASES: dict[str, dict[str, list[str]]] = {
 FIELD_REQUIREMENTS: dict[str, tuple[list[str], list[str]]] = {
     "encuentros": (
         ["pe", "periodo", "grupo", "asignatura", "docente", "horas"],
-        ["contrato"],
+        ["contrato", "tipo", "grupo_acoplado"],
     ),
     "docentes_disponibilidad": (
         ["nombre"],
@@ -530,6 +532,12 @@ def _process_encuentros_sheet(
             doc = clean_display_text(_cell_by_col(headers, row, mapping["docente"]))
             horas_raw = _cell_by_col(headers, row, mapping["horas"])
             contrato_raw = _cell_by_col(headers, row, mapping.get("contrato"))
+            tipo_raw = clean_display_text(_cell_by_col(headers, row, mapping.get("tipo")))
+            grupo_acoplado = clean_display_text(_cell_by_col(headers, row, mapping.get("grupo_acoplado"))) or None
+            tipo_normalizado = normalize_person_name(tipo_raw)
+            es_tutoria = tipo_normalizado in ("TUTORIA", "TUTORIA GRUPAL") or (
+                not tipo_normalizado and "TUTORIA" in normalize_person_name(asig)
+            )
 
             row_ok = True
             if not pe:
@@ -601,6 +609,8 @@ def _process_encuentros_sheet(
                     "docente_norm": normalize_person_name(doc),
                     "horas": horas,
                     "contrato": contrato,
+                    "es_tutoria": es_tutoria,
+                    "grupo_acoplado_id": grupo_acoplado,
                 }
                 records.append(rec)
                 if len(muestra) < 12:
@@ -610,6 +620,8 @@ def _process_encuentros_sheet(
                         "docente": doc,
                         "horas": horas,
                         "contrato": contrato,
+                        "tipo": "TUTORIA" if es_tutoria else tipo_raw,
+                        "grupo_acoplado_id": grupo_acoplado,
                     })
 
         for gid, total_h in sorted(group_hours.items()):
@@ -1263,8 +1275,8 @@ TEMPLATE_SHEETS: dict[str, list[tuple[str, list[str], list[list[Any]]]]] = {
     "completo": [
         (
             "GRUPO_ASIG",
-            ["PE", "PERIODO", "GRUPO", "ASIGNATURA", "NOMBRE COMPLETO", "# HS", "DOCENTE.CONTRATO"],
-            [["IT2iD", "01", "A", "Fundamentos Matemáticos", "María del Carmen Mijangos Córdova", 7, "PTC"]],
+            ["PE", "PERIODO", "GRUPO", "ASIGNATURA", "NOMBRE COMPLETO", "# HS", "DOCENTE.CONTRATO", "TIPO", "GRUPO_ACOPLADO"],
+            [["IT2iD", "01", "A", "Fundamentos Matemáticos", "María del Carmen Mijangos Córdova", 7, "PTC", "", ""]],
         ),
         (
             "Copia de Respuestas de formular",
@@ -1303,8 +1315,8 @@ TEMPLATE_SHEETS: dict[str, list[tuple[str, list[str], list[list[Any]]]]] = {
     "encuentros": [
         (
             "GRUPO_ASIG",
-            ["PE", "PERIODO", "GRUPO", "ASIGNATURA", "NOMBRE COMPLETO", "# HS", "DOCENTE.CONTRATO"],
-            [["IT2iD", "01", "A", "Fundamentos Matemáticos", "María del Carmen Mijangos Córdova", 7, "PTC"]],
+            ["PE", "PERIODO", "GRUPO", "ASIGNATURA", "NOMBRE COMPLETO", "# HS", "DOCENTE.CONTRATO", "TIPO", "GRUPO_ACOPLADO"],
+            [["IT2iD", "01", "A", "Fundamentos Matemáticos", "María del Carmen Mijangos Córdova", 7, "PTC", "", ""]],
         )
     ],
     "docentes_disponibilidad": [

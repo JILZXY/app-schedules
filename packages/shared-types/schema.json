@@ -121,6 +121,8 @@
         "docente_nombre",
         "docente_color",
         "horas_semanales",
+        "es_tutoria",
+        "grupo_acoplado_id",
         "periodo_valido",
         "slots_factibles"
       ],
@@ -140,6 +142,8 @@
         "docente_nombre": { "type": "string" },
         "docente_color": { "type": "string" },
         "horas_semanales": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "es_tutoria": { "type": "boolean" },
+        "grupo_acoplado_id": { "type": ["string", "null"] },
         "periodo_valido": { "type": "boolean" },
         "slots_factibles": { "type": "integer", "minimum": 0, "maximum": 40 }
       }
@@ -153,6 +157,8 @@
         "asignatura_id": { "type": "string" },
         "docente_id": { "type": "string" },
         "horas_semanales": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "es_tutoria": { "type": "boolean", "default": false },
+        "grupo_acoplado_id": { "type": ["string", "null"] },
         "forzar_periodo": { "type": ["boolean", "null"] }
       }
     },
@@ -343,6 +349,8 @@
         "asignatura": { "type": "string", "minLength": 1 },
         "docente": { "type": "string", "minLength": 1 },
         "horas": { "type": "integer", "minimum": 1, "maximum": 40 },
+        "es_tutoria": { "type": "boolean", "default": false },
+        "grupo_acoplado_id": { "type": ["string", "null"] },
         "slots_permitidos": {
           "type": "array",
           "items": { "$ref": "#/$defs/SolverSlot" }
@@ -533,6 +541,8 @@
         "docente_id",
         "docente_nombre",
         "docente_color",
+        "es_tutoria",
+        "grupo_acoplado_id",
         "dia",
         "hora"
       ],
@@ -546,6 +556,8 @@
         "docente_id": { "type": "string" },
         "docente_nombre": { "type": "string" },
         "docente_color": { "type": "string" },
+        "es_tutoria": { "type": "boolean" },
+        "grupo_acoplado_id": { "type": ["string", "null"] },
         "dia": { "type": "integer", "minimum": 1, "maximum": 5 },
         "hora": { "type": "integer", "minimum": 1, "maximum": 8 }
       }

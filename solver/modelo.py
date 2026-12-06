@@ -2,7 +2,7 @@
 
 ÚNICO sitio con:
   - Variable de decisión x[e,t] ∈ {0,1} (solo t ∈ F_e)
-  - Restricciones duras H1-H4 y pins
+  - Restricciones duras H1-H4, H10-H12 y pins
   - Heurística voraz como hint inicial (no como solución final)
   - Función objetivo en orden: bloques de 2 h > huecos internos > balance de carga
   - Resolución en dos fases (factibilidad -> optimización) y cálculo de KPIs / gap
@@ -398,6 +398,10 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
     x: dict[tuple[str, int, int], cp_model.IntVar] = {}
     h10_assumptions: list[cp_model.IntVar] = []
     h10_by_assumption: dict[int, tuple[dict[str, Any], int]] = {}
+    h11_assumptions: list[cp_model.IntVar] = []
+    h11_by_assumption: dict[int, tuple[dict[str, Any], int]] = {}
+    h12_assumptions: list[cp_model.IntVar] = []
+    h12_by_assumption: dict[int, dict[str, Any]] = {}
     enc_by_grupo: dict[str, list[dict[str, Any]]] = defaultdict(list)
     enc_by_docente: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
@@ -430,7 +434,40 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
                     x_ultima = x.get((enc_id, dia, ultima), 0)
                     x_siguiente = x.get((enc_id, dia, primera + 1), 0)
                     model.Add(x_primera + x_ultima - 1 <= x_siguiente).OnlyEnforceIf(assumption)
-    model.AddAssumptions(h10_assumptions)
+    # H11: una tutoría requiere otra clase del mismo grupo antes y después,
+    # sin contar ninguna hora de su propio encuentro.
+    for idx_e, enc in enumerate(encuentros):
+        if not enc.get("es_tutoria", False):
+            continue
+        enc_id = str(enc["id"])
+        grupo = str(enc["grupo"])
+        other_ids = [
+            str(other["id"])
+            for other in enc_by_grupo[grupo]
+            if str(other["id"]) != enc_id
+        ]
+        for dia in range(1, 6):
+            assumption = model.NewBoolVar(f"h11_{idx_e}_{dia}")
+            h11_assumptions.append(assumption)
+            h11_by_assumption[assumption.Index()] = (enc, dia)
+            for hora in range(1, 9):
+                var = x.get((enc_id, dia, hora))
+                if var is None:
+                    continue
+                before = [
+                    x[(other_id, dia, prior)]
+                    for other_id in other_ids
+                    for prior in range(1, hora)
+                    if (other_id, dia, prior) in x
+                ]
+                after = [
+                    x[(other_id, dia, later)]
+                    for other_id in other_ids
+                    for later in range(hora + 1, 9)
+                    if (other_id, dia, later) in x
+                ]
+                model.Add(var <= sum(before)).OnlyEnforceIf(assumption)
+                model.Add(var <= sum(after)).OnlyEnforceIf(assumption)
 
     # H1: Cobertura completa
     for enc in encuentros:
@@ -462,6 +499,43 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
                     occ = model.NewBoolVar(f"o_{grupo}_{dia}_{hora}")
                     model.Add(sum(vars_slot) == occ)
                     o_occ[grupo][dia][hora] = occ
+
+    # H12: cada clase acoplada usa un hueco del horario de su anfitrión,
+    # y los encuentros acoplados al mismo grupo tampoco pueden solaparse.
+    coupled_by_host: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for idx_e, enc in enumerate(encuentros):
+        host_raw = enc.get("grupo_acoplado_id")
+        host = str(host_raw).strip() if host_raw else ""
+        if not host:
+            continue
+        coupled_by_host[host].append(enc)
+        assumption = model.NewBoolVar(f"h12_{idx_e}")
+        h12_assumptions.append(assumption)
+        h12_by_assumption[assumption.Index()] = enc
+        for dia, hora in effective_slots[str(enc["id"])]:
+            var = x.get((str(enc["id"]), dia, hora))
+            host_occ = o_occ.get(host, {}).get(dia, {}).get(hora, 0)
+            if var is not None:
+                model.Add(var + host_occ <= 1).OnlyEnforceIf(assumption)
+
+    for host, coupled_encounters in coupled_by_host.items():
+        for dia in range(1, 6):
+            for hora in range(1, 9):
+                vars_slot = [
+                    x[(str(enc["id"]), dia, hora)]
+                    for enc in coupled_encounters
+                    if (str(enc["id"]), dia, hora) in x
+                ]
+                if len(vars_slot) > 1:
+                    first_enc = coupled_encounters[0]
+                    assumption = next(
+                        literal
+                        for literal in h12_assumptions
+                        if h12_by_assumption[literal.Index()] is first_enc
+                    )
+                    model.Add(sum(vars_slot) <= 1).OnlyEnforceIf(assumption)
+
+    model.AddAssumptions(h10_assumptions + h11_assumptions + h12_assumptions)
 
     # H3: Un docente, una clase por slot
     p_occ: dict[str, dict[int, dict[int, Any]]] = {}
@@ -501,6 +575,7 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
     if status_f1 not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         elapsed = round(time.perf_counter() - start_ts, 3)
         h10_core = []
+        h11_h12_core = []
         if status_f1 == cp_model.INFEASIBLE:
             for assumption_index in solver_f1.SufficientAssumptionsForInfeasibility():
                 entry = h10_by_assumption.get(assumption_index)
@@ -519,11 +594,40 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
                         "disponible": sum(1 for d, _ in effective_slots[str(enc["id"])] if d == dia),
                         "faltante": None,
                     })
-        infeasible_conflicts = h10_core or [{
+                tutor_entry = h11_by_assumption.get(assumption_index)
+                if tutor_entry is not None:
+                    enc, dia = tutor_entry
+                    dia_nombre = ("lunes", "martes", "miércoles", "jueves", "viernes")[dia - 1]
+                    h11_h12_core.append({
+                        "tipo": "tutoria_sin_dia_valido",
+                        "entidad": str(enc["id"]),
+                        "detalle": (
+                            f"H11: la tutoría '{enc['asignatura']}' del grupo {enc['grupo']} "
+                            f"no puede quedar entre otras clases el {dia_nombre} (día {dia}); "
+                            "revisa sus slots permitidos y los horarios de las demás clases del grupo."
+                        ),
+                        "requerido": None,
+                        "disponible": None,
+                        "faltante": None,
+                    })
+                coupled_enc = h12_by_assumption.get(assumption_index)
+                if coupled_enc is not None:
+                    h11_h12_core.append({
+                        "tipo": "acople_sin_huecos",
+                        "entidad": str(coupled_enc["id"]),
+                        "detalle": (
+                            f"H12: '{coupled_enc['asignatura']}' del grupo {coupled_enc['grupo']} "
+                            f"no cabe en los huecos del grupo anfitrión {coupled_enc['grupo_acoplado_id']}."
+                        ),
+                        "requerido": None,
+                        "disponible": None,
+                        "faltante": None,
+                    })
+        infeasible_conflicts = h10_core + h11_h12_core or [{
             "tipo": "modelo_infactible_cpsat",
             "entidad": "carrera",
             "detalle": (
-                "El solver CP-SAT no encontró una asignación que satisfaga H1–H4, H10 y los pins actuales "
+                "El solver CP-SAT no encontró una asignación que satisfaga H1–H4, H10–H12 y los pins actuales "
                 "(incluye disponibilidad y choques de grupo/docente)."
             ),
             "requerido": None,
@@ -681,6 +785,14 @@ def resolver_horario(data: dict[str, Any]) -> dict[str, Any]:
         gap = 1.0
 
     kpis, violaciones = _calcular_kpis_y_violaciones(encuentros, celdas, effective_slots)
+    for enc in encuentros:
+        for detail in enc.get("advertencias", []):
+            violaciones.append({
+                "tipo": "advertencia_acople_asignatura_duplicada",
+                "encuentro": str(enc["id"]),
+                "grupo": str(enc.get("grupo_acoplado_id") or ""),
+                "detalle": str(detail),
+            })
     elapsed = round(time.perf_counter() - start_ts, 3)
 
     return {
