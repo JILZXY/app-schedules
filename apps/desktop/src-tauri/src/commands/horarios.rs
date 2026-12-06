@@ -813,6 +813,25 @@ pub fn restaurar_version_db(
 
 // ---------- Comandos Tauri ----------
 
+pub fn delete_horario_version_db(conn: &Connection, version_id: &str) -> Result<(), String> {
+    let deleted = conn
+        .execute(
+            "DELETE FROM horario_versiones WHERE id = ?1",
+            params![version_id],
+        )
+        .map_err(|e| e.to_string())?;
+    if deleted == 0 {
+        return Err(format!("No se encontró la versión '{version_id}'."));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_horario_version(state: State<DbState>, version_id: String) -> Result<(), String> {
+    let conn = state.conn.lock().map_err(|e| e.to_string())?;
+    delete_horario_version_db(&conn, &version_id)
+}
+
 #[tauri::command]
 pub fn get_horario_version(
     state: State<DbState>,

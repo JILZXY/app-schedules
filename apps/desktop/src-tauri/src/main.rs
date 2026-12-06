@@ -53,6 +53,7 @@ fn main() {
             commands::generar::list_versiones_horario,
             commands::generar::get_celdas_version,
             commands::horarios::get_horario_version,
+            commands::horarios::delete_horario_version,
             commands::horarios::crear_borrador_vacio,
             commands::horarios::colocar_celda,
             commands::horarios::mover_celda,
@@ -63,5 +64,5 @@ fn main() {
             commands::exportar::exportar_horario,
         ])
         .run(tauri::generate_context!())
-        .expect("error al iniciar la aplicación Horarios");
+        .expect("error al iniciar la aplicación upchronos");
 }
