@@ -1,8 +1,11 @@
+import { isTauriRuntime } from "../../lib/tauri";
+import { useCreateAction } from "../../app/useCreateAction";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus } from "../../components/icons";
 import { ColorPicker } from "../../components/ColorPicker";
 import { Button } from "../../components/ui/Button";
 import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
+import { ConfirmDeleteButton } from "../../components/ui/ConfirmDeleteButton";
 import { Modal } from "../../components/ui/Modal";
 import { getContrastTextColor, getNextFreeColor } from "../../lib/colors";
 import { getInitials } from "../../lib/format";
@@ -78,6 +81,8 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
     setModalOpen(true);
   }
 
+  useCreateAction("docentes", !loading, openCreate);
+
   function openEdit(item: Docente) {
     setEditing(item);
     setNombre(item.nombre);
@@ -91,11 +96,20 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const nombreNormalizado = nombre.trim().replace(/\s+/g, " ");
+    if (!nombreNormalizado) {
+      setFormError("Escribe el nombre del docente.");
+      return;
+    }
+    if (correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
+      setFormError("Revisa el formato del correo.");
+      return;
+    }
     setSubmitting(true);
     setFormError(null);
     try {
       const payload = {
-        nombre: nombre.trim(),
+        nombre: nombreNormalizado,
         contrato,
         correo: correo.trim() || null,
         color,
@@ -115,13 +129,8 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
   }
 
   async function handleDelete(item: Docente) {
-    setError(null);
-    try {
-      await deleteDocente(item.id);
-      await loadAll();
-    } catch (err) {
-      setError(String(err));
-    }
+    await deleteDocente(item.id);
+    await loadAll();
   }
 
   return (
@@ -132,14 +141,13 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
             Docentes
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Identificación por iniciales y color automático · Comentarios fuera
-            del solver · Disponibilidad 5×8
+            Revisa carga y disponibilidad docente.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <BulkDeleteButton label="Eliminar todos los docentes" itemLabel="docentes" itemLabelSingular="docente" count={docentes.length} disabled={loading} onConfirm={async () => { await bulkDelete("docentes"); await loadAll(); }} />
-          <Button variant="primary" onClick={openCreate}>
+          <Button data-guide="create-teacher" variant="primary" onClick={openCreate}>
             <Plus className="h-3.5 w-3.5" />
             Nuevo docente
           </Button>
@@ -152,8 +160,8 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-4 shadow-xs lg:col-span-5">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        <div className="flex flex-col gap-2 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-4 shadow-xs lg:col-span-4">
           {loading ? (
             <div className="p-4 text-center text-xs text-[var(--text-muted)]">
               Cargando docentes...
@@ -163,7 +171,7 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
               No hay docentes registrados todavía.
             </div>
           ) : (
-            <ul className="motion-stagger-list flex flex-col gap-2">
+            <ul data-guide="catalog-list" className="motion-stagger-list flex flex-col gap-2">
               {docentes.map((d) => {
                 const active = d.id === selected?.id;
                 return (
@@ -181,7 +189,7 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
                       className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
                     >
                       <span
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 text-xs font-bold"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/10 text-sm font-bold"
                         style={{
                           backgroundColor: d.color,
                           color: getContrastTextColor(d.color),
@@ -216,14 +224,11 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDelete(d)}
-                        title="Eliminar docente"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                      </Button>
+                      <ConfirmDeleteButton
+                        targetLabel={`el docente “${d.nombre}”`}
+                        buttonLabel={`Eliminar docente ${d.nombre}`}
+                        onConfirm={() => handleDelete(d)}
+                      />
                     </div>
                   </li>
                 );
@@ -232,7 +237,7 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
           )}
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-xs lg:col-span-7">
+        <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-xs lg:col-span-8">
           {!selected ? (
             <div className="flex h-full min-h-48 items-center justify-center text-xs text-[var(--text-muted)]">
               Selecciona o registra un docente para editar su ficha y su
@@ -296,7 +301,7 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
       <Modal
         open={modalOpen}
         title={editing ? "Editar docente" : "Nuevo docente"}
-        subtitle="Sin fotos: se identifica por sus iniciales con su color asignado."
+        subtitle="Asigna contrato, color y disponibilidad."
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 text-xs">
@@ -361,7 +366,7 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
           </label>
 
           {formError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
               {formError}
             </div>
           )}
@@ -374,7 +379,7 @@ export function DocentesView({ renderDisponibilidad }: DocentesViewProps) {
             >
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" disabled={submitting}>
+            <Button type="submit" variant="primary" disabled={!isTauriRuntime() || submitting}>
               {submitting ? "Guardando..." : "Guardar docente"}
             </Button>
           </div>

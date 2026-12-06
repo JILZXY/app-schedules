@@ -3,20 +3,23 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  Cpu,
   History,
   Play,
-} from "lucide-react";
+} from "../../components/icons";
 import { useAppStore } from "../../app/store";
 import { Button } from "../../components/ui/Button";
 import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
-import { bulkDelete, generarHorario, listVersionesHorario } from "../../lib/tauri";
-import type { GenerarResult, HorarioVersionResumen } from "../../lib/types";
+import { ConfirmDeleteButton } from "../../components/ui/ConfirmDeleteButton";
+import { runTrackedGeneration } from "../../lib/generation";
+import { bulkDelete, deleteHorarioVersion, isTauriRuntime, listVersionesHorario } from "../../lib/tauri";
+import type { HorarioVersionResumen } from "../../lib/types";
 
 export function GenerarView() {
   const setActiveView = useAppStore((s) => s.setActiveView);
   const setSelectedVersionId = useAppStore((s) => s.setSelectedVersionId);
-  const setMotionPause = useAppStore((s) => s.setMotionPause);
+  const activeGeneration = useAppStore((s) => s.activeGeneration);
+  const result = useAppStore((s) => s.lastGenerationResult);
+  const error = useAppStore((s) => s.lastGenerationError);
   const [nombreVersion, setNombreVersion] = useState("");
   const [fase1Limit, setFase1Limit] = useState(30);
   const [fase2Limit, setFase2Limit] = useState(180);
@@ -25,9 +28,6 @@ export function GenerarView() {
   const [pesoHueco, setPesoHueco] = useState(100);
   const [pesoBalance, setPesoBalance] = useState(20);
 
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<GenerarResult | null>(null);
   const [versiones, setVersiones] = useState<HorarioVersionResumen[]>([]);
   const [loadingVersiones, setLoadingVersiones] = useState(true);
 
@@ -49,11 +49,9 @@ export function GenerarView() {
 
   async function handleGenerar(e: FormEvent) {
     e.preventDefault();
-    setMotionPause("generacion", true);
-    setRunning(true);
-    setError(null);
+    if (useAppStore.getState().activeGeneration) return;
     try {
-      const res = await generarHorario({
+      const res = await runTrackedGeneration({
         nombre_version: nombreVersion.trim() || null,
         fase1_time_limit_seconds: fase1Limit,
         time_limit_seconds: fase2Limit,
@@ -64,17 +62,13 @@ export function GenerarView() {
           balance: pesoBalance,
         },
       });
-      setResult(res);
       if (res.version) {
         setSelectedVersionId(res.version.id);
         setNombreVersion("");
         await loadVersiones();
       }
-    } catch (err) {
-      setError(String(err));
-    } finally {
-      setRunning(false);
-      setMotionPause("generacion", false);
+    } catch {
+      // The shared generation controller keeps errors visible across navigation.
     }
   }
 
@@ -85,21 +79,17 @@ export function GenerarView() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] px-5 py-4 shadow-xs">
         <div>
           <h1 className="text-lg font-semibold text-[var(--text-main)]">
-            Generar horario (OR-Tools CP-SAT local)
+            Generar horario
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Pre-chequeo de factibilidad → Fase 1 (factibilidad) → Fase 2
-            (optimización) · Cada generación crea un nuevo borrador
+            Ajusta las preferencias y genera una versión del horario.
           </p>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[#faf9f6] px-3 py-1 text-xs font-medium text-[var(--text-muted)]">
-          <Cpu className="h-3.5 w-3.5 text-[var(--navy-primary)]" />
-          100 % offline
-        </span>
       </div>
 
       <form
+        data-guide="solver-settings"
         onSubmit={handleGenerar}
         className="grid grid-cols-1 gap-4 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-xs lg:grid-cols-12"
       >
@@ -151,7 +141,7 @@ export function GenerarView() {
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+          <div data-guide="solver-weights" className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-medium text-[var(--text-muted)]">
                 Peso hora suelta (1 h)
@@ -205,18 +195,15 @@ export function GenerarView() {
 
         <div className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-soft)] bg-[#faf9f6] p-4 lg:col-span-4">
           <div className="text-xs text-[var(--text-muted)]">
-            <strong className="text-[var(--text-main)]">
-              Restricciones duras H1–H4 y H10:
-            </strong>{" "}
-            cobertura completa, sin choques de grupo ni docente, solo slots
-                permitidos F<sub>e</sub>, pins activos y una sola sesión consecutiva por encuentro y día.
+            Respeta disponibilidad, evita cruces y organiza bloques, tutorías y
+            acoples.
           </div>
 
-          <Button type="submit" variant="primary" disabled={running}>
-            {running ? (
+          <Button data-guide="solver-run" type="submit" variant="primary" disabled={Boolean(activeGeneration) || !isTauriRuntime()}>
+            {activeGeneration ? (
               <>
                 <Clock className="h-4 w-4 animate-spin" />
-                Resolviendo con CP-SAT...
+                Generando horario...
               </>
             ) : (
               <>
@@ -333,13 +320,13 @@ export function GenerarView() {
           </div>
         )}
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-xs">
+      <div data-guide="versions" className="flex flex-col gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-main)]">
             <History className="h-4 w-4 text-[var(--navy-primary)]" />
             Versiones guardadas ({versiones.length})
           </div>
-          <BulkDeleteButton label="Eliminar todas las versiones" itemLabel="versiones de horario" itemLabelSingular="versión de horario" count={versiones.length} disabled={loadingVersiones} onConfirm={async () => { await bulkDelete("versiones"); setSelectedVersionId(null); await loadVersiones(); }} />
+        <BulkDeleteButton label="Eliminar todas las versiones" itemLabel="versiones de horario" itemLabelSingular="versión de horario" count={versiones.length} disabled={loadingVersiones || Boolean(activeGeneration)} onConfirm={async () => { await bulkDelete("versiones"); setSelectedVersionId(null); await loadVersiones(); }} />
         </div>
 
         {loadingVersiones ? (
@@ -362,6 +349,7 @@ export function GenerarView() {
                   <th className="px-3 py-2 text-right">% 2 h</th>
                   <th className="px-3 py-2 text-right">Celdas</th>
                   <th className="px-3 py-2">Fecha</th>
+                  <th className="px-3 py-2 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="motion-stagger-list">
@@ -392,6 +380,20 @@ export function GenerarView() {
                     <td className="px-3 py-2 text-right">{v.total_celdas}</td>
                     <td className="px-3 py-2 text-[11px] text-[var(--text-muted)]">
                       {v.creada_en}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <ConfirmDeleteButton
+                        targetLabel={`la versión “${v.nombre}”`}
+                        buttonLabel={`Eliminar versión ${v.nombre}`}
+                        disabled={Boolean(activeGeneration)}
+                        onConfirm={async () => {
+                          await deleteHorarioVersion(v.id);
+                          if (useAppStore.getState().selectedVersionId === v.id) {
+                            setSelectedVersionId(null);
+                          }
+                          await loadVersiones();
+                        }}
+                      />
                     </td>
                   </tr>
                 ))}

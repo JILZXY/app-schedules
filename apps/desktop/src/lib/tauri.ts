@@ -38,10 +38,23 @@ export function isTauriRuntime(): boolean {
   );
 }
 
+const EMPTY_BROWSER_LISTS = new Set([
+  "list_grupos", "list_asignaturas", "list_docentes", "list_encuentros",
+  "list_versiones_horario", "list_archivos", "get_celdas_version",
+  "get_disponibilidad", "get_mascara_encuentro",
+]);
+
 export async function invokeCommand<T>(
   cmd: string,
   args?: Record<string, unknown>,
 ): Promise<T> {
+  if (!isTauriRuntime()) {
+    // A browser renders the empty interface; only the desktop reads actual data.
+    if (EMPTY_BROWSER_LISTS.has(cmd)) return [] as T;
+    if (cmd === "bulk_delete_count") return 0 as T;
+    throw new Error("No se pudo realizar la acción.");
+  }
+
   return invoke<T>(cmd, args);
 }
 
@@ -270,6 +283,10 @@ export function generarHorario(params?: GenerarParams): Promise<GenerarResult> {
 
 export function listVersionesHorario(): Promise<HorarioVersionResumen[]> {
   return invokeCommand<HorarioVersionResumen[]>("list_versiones_horario");
+}
+
+export function deleteHorarioVersion(versionId: string): Promise<void> {
+  return invokeCommand<void>("delete_horario_version", { versionId });
 }
 
 export function getCeldasVersion(versionId: string): Promise<CeldaVersion[]> {

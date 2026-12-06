@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Archive, ArrowDownToLine, CalendarDays, Eye, RotateCcw } from "lucide-react";
+import { Archive, ArrowDownToLine, CalendarDays, Eye, RotateCcw } from "../../components/icons";
 import { useAppStore } from "../../app/store";
 import { Button } from "../../components/ui/Button";
 import { KpiPanel } from "../../components/KpiPanel";
@@ -175,7 +175,7 @@ export function ArchivosView() {
   }
 
   return (
-    <section className="mx-auto flex max-w-6xl flex-col gap-4">
+    <section className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] px-5 py-4 shadow-xs">
         <div>
           <h1 className="flex items-center gap-2 text-lg font-semibold text-[var(--text-main)]">
@@ -183,10 +183,10 @@ export function ArchivosView() {
             Archivos
           </h1>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
-            Historial local de cuatrimestres. Cada año escolar se organiza en tres cuatrimestres.
+            Archivos por cuatrimestre.
           </p>
         </div>
-        <Button variant="primary" onClick={() => { setArchiveDialog(true); setConfirmArchive(false); }} disabled={loading || activeCount === 0}>
+        <Button data-guide="archive-create" variant="primary" onClick={() => { setArchiveDialog(true); setConfirmArchive(false); }} disabled={loading || activeCount === 0}>
           <Archive className="h-3.5 w-3.5" />
           Archivar periodo y limpiar
         </Button>
@@ -196,13 +196,13 @@ export function ArchivosView() {
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">{notice}</div>}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <div className="flex flex-col gap-3 xl:col-span-2">
+        <div data-guide="archive-list" className="flex flex-col gap-3 xl:col-span-2">
           {loading ? (
             <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-6 text-center text-xs text-[var(--text-muted)]">Cargando archivos...</div>
           ) : archives.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--border-soft)] bg-[var(--bg-card)] p-6 text-center text-xs text-[var(--text-muted)]">
               <p className="font-semibold text-[var(--text-main)]">Todavía no hay cuatrimestres archivados.</p>
-              <p className="mt-1">Archiva el periodo activo para guardar una copia local de sus datos y horarios.</p>
+              <p className="mt-1">Archiva el periodo activo para conservar sus datos y horarios.</p>
             </div>
           ) : (
             archives.map((archive) => (
@@ -240,7 +240,7 @@ export function ArchivosView() {
           )}
         </div>
 
-        <div className="min-w-0 xl:col-span-3">
+        <div data-guide="archive-view" className="min-w-0 xl:col-span-3">
           {detail?.horario ? (
             <div className="flex flex-col gap-3">
               <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-4 shadow-xs">
@@ -284,7 +284,7 @@ export function ArchivosView() {
         </div>
       </div>
 
-      <Modal open={archiveDialog} title="Archivar cuatrimestre" subtitle="Se guardará una copia local completa antes de ofrecer la limpieza." onClose={() => !busy && setArchiveDialog(false)}>
+      <Modal open={archiveDialog} title="Archivar cuatrimestre" subtitle="Se guardará una copia completa antes de ofrecer la limpieza." onClose={() => !busy && setArchiveDialog(false)}>
         <div className="flex flex-col gap-4 text-xs">
           <div className="grid grid-cols-3 gap-3 rounded-xl border border-[var(--border-soft)] bg-[#faf9f6] p-3">
             <Summary label="Grupos" value={activeSummary.grupos} />
@@ -317,7 +317,7 @@ export function ArchivosView() {
 
       <Modal open={Boolean(cleanupArchive)} title="Segundo paso: limpiar periodo activo" subtitle="La copia ya está guardada y verificada en Archivos." onClose={() => !busy && setCleanupArchive(null)}>
         {cleanupArchive && <div className="flex flex-col gap-4 text-xs">
-          <p>Se archivó <strong>{cleanupArchive.id}</strong> con {cleanupArchive.grupos} grupos, {cleanupArchive.encuentros} encuentros y {cleanupArchive.horas} horas semanales. El siguiente paso elimina {activeCount} registros activos; el archivo local se conserva.</p>
+          <p>Se archivó <strong>{cleanupArchive.id}</strong> con {cleanupArchive.grupos} grupos, {cleanupArchive.encuentros} encuentros y {cleanupArchive.horas} horas semanales. El siguiente paso elimina {activeCount} registros activos; el archivo se conserva.</p>
           <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-800">
             <input type="checkbox" checked={confirmCleanup} onChange={(event) => setConfirmCleanup(event.target.checked)} />
             <span>Confirmo limpiar los datos activos después de verificar el archivo.</span>

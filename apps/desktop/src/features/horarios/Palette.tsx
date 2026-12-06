@@ -1,5 +1,5 @@
 import { useDraggable } from "@dnd-kit/core";
-import { GripVertical, Layers } from "lucide-react";
+import { GripVertical, Layers } from "../../components/icons";
 import { getContrastTextColor } from "../../lib/colors";
 import type { CeldaVersion, Encuentro } from "../../lib/types";
 
@@ -29,7 +29,7 @@ export function Palette({
   }
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-4 shadow-xs">
+    <div data-guide="schedule-palette" className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-main)]">
           <Layers className="h-4 w-4 text-[var(--navy-primary)]" />
@@ -98,16 +98,14 @@ function PaletteChip({
       },
     });
 
-  const style = transform
-    ? {
-        transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
-        backgroundColor: encuentro.asignatura_color,
-        color: getContrastTextColor(encuentro.asignatura_color),
-      }
-    : {
-        backgroundColor: encuentro.asignatura_color,
-        color: getContrastTextColor(encuentro.asignatura_color),
-      };
+  const style = {
+    ...(transform
+      ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
+      : {}),
+    backgroundColor: encuentro.asignatura_color,
+    borderColor: "rgba(16, 16, 16, 0.22)",
+    color: getContrastTextColor(encuentro.asignatura_color),
+  };
 
   return (
     <button
@@ -118,12 +116,12 @@ function PaletteChip({
       style={style}
       {...(editable ? attributes : {})}
       {...(editable ? listeners : {})}
-      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-all ${
+      className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-all hover:brightness-105 ${
         editable ? "cursor-grab active:cursor-grabbing" : "cursor-default opacity-55"
       } ${
         selected
           ? "border-[var(--navy-primary)] ring-2 ring-[var(--navy-primary)]/40"
-          : "border-black/15"
+          : "border-black/20"
       } ${isDragging ? "z-40 opacity-85 shadow-lg" : "shadow-2xs"}`}
       title={
         remaining === 0

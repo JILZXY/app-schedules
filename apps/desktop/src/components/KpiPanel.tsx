@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "./icons";
 import type { SolverKpis, SolverViolacionBlanda } from "../lib/types";
 
 interface KpiPanelProps {
@@ -16,20 +16,13 @@ export function KpiPanel({
   solverEstado,
   violacionesBlandas = [],
   titulo = "KPIs de calidad",
-  subtitulo = "Autoridad: solver OR-Tools CP-SAT",
+  subtitulo = "",
 }: KpiPanelProps) {
   if (!kpis) {
     return (
-      <div className="rounded-2xl border border-dashed border-[var(--border-soft)] bg-[var(--bg-card)] p-5 text-xs text-[var(--text-muted)] shadow-xs">
-        <div className="flex items-center gap-2 font-semibold text-[var(--text-main)]">
-          <Info className="h-4 w-4 text-[var(--navy-primary)]" />
-          {titulo}
-        </div>
-        <p className="mt-1.5">
-          Todavía no hay una versión generada por el solver. Importa o registra
-          tus datos y ejecuta <strong>Generar</strong> para calcular los KPIs de
-          calidad.
-        </p>
+      <div data-guide="kpis" className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5">
+        <h2 className="text-sm text-[var(--text-main)]">{titulo}</h2>
+        <p className="mt-2 text-xs text-[var(--text-muted)]">Sin indicadores.</p>
       </div>
     );
   }
@@ -44,7 +37,7 @@ export function KpiPanel({
   const metasCumplidas = pct2hOk && huecosGrupoOk && sueltasOk;
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-xs">
+    <div data-guide="kpis" className="flex flex-col gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-[var(--text-main)]">
@@ -74,7 +67,7 @@ export function KpiPanel({
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
         <MetricCard
           label="% en bloques de 2 h"
           value={`${pct2h.toFixed(1)} %`}
@@ -144,18 +137,14 @@ function MetricCard({
 }) {
   return (
     <div
-      className={`rounded-xl border p-3 ${
-        ok
-          ? "border-emerald-200 bg-emerald-50/45"
-          : "border-amber-200 bg-amber-50/55"
-      }`}
+      className="flex flex-col gap-1 border-l border-[var(--border-soft)] pl-4 first:border-l-0 first:pl-0"
     >
       <div className="text-[11px] text-[var(--text-muted)]">{label}</div>
-      <div className="mt-0.5 text-base font-bold text-[var(--text-main)]">
+      <div className="text-lg font-bold text-[var(--text-main)]">
         {value}
       </div>
       <div
-        className={`mt-0.5 text-[10px] font-medium ${
+        className={`text-[10px] font-medium ${
           ok ? "text-emerald-700" : "text-amber-800"
         }`}
       >

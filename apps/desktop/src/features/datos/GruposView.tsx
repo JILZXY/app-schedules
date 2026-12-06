@@ -1,8 +1,10 @@
+import { isTauriRuntime } from "../../lib/tauri";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus } from "../../components/icons";
 import { GrupoBadge } from "../../components/GrupoBadge";
 import { Button } from "../../components/ui/Button";
 import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
+import { ConfirmDeleteButton } from "../../components/ui/ConfirmDeleteButton";
 import { Modal } from "../../components/ui/Modal";
 import { formatPeriodo } from "../../lib/format";
 import {
@@ -24,8 +26,10 @@ import type {
   Grupo,
 } from "../../lib/types";
 import { EncuentrosSection } from "./EncuentrosSection";
+import { useCreateAction } from "../../app/useCreateAction";
 
 interface GruposViewProps {
+  mode?: "grupos" | "encuentros";
   renderDisponibilidad: (props: {
     entidadTipo: DisponibilidadEntidadTipo;
     entidadId: string;
@@ -41,6 +45,7 @@ interface GruposViewProps {
 }
 
 export function GruposView({
+  mode = "grupos",
   renderDisponibilidad,
   renderMascaraEncuentro,
 }: GruposViewProps) {
@@ -56,14 +61,14 @@ export function GruposView({
   const [detailTab, setDetailTab] = useState<"encuentros" | "disponibilidad">(
     "encuentros",
   );
-  const [pageTab, setPageTab] = useState<"grupos" | "encuentros">("grupos");
+  const pageTab = mode;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingGrupo, setEditingGrupo] = useState<Grupo | null>(null);
-  const [programa, setPrograma] = useState("IT2iD");
+  const [programa, setPrograma] = useState("");
   const [periodo, setPeriodo] = useState("01");
   const [letra, setLetra] = useState("A");
   const [formError, setFormError] = useState<string | null>(null);
@@ -112,12 +117,14 @@ export function GruposView({
 
   function openCreateModal() {
     setEditingGrupo(null);
-    setPrograma("IT2iD");
+    setPrograma("");
     setPeriodo(periodoFilter || "01");
     setLetra("A");
     setFormError(null);
     setModalOpen(true);
   }
+
+  useCreateAction("grupos", !loading, openCreateModal);
 
   function openEditModal(grupo: Grupo) {
     setEditingGrupo(grupo);
@@ -130,13 +137,35 @@ export function GruposView({
 
   async function handleSubmitGrupo(e: FormEvent) {
     e.preventDefault();
+    const programaValue = programa.trim();
+    const periodoValue = periodo.trim();
+    const letraValue = letra.trim().toUpperCase();
+    const periodoNumber = Number(periodoValue);
+
+    if (!programaValue) {
+      setFormError("Escribe el programa educativo.");
+      return;
+    }
+    if (
+      !/^\d{1,2}$/.test(periodoValue) ||
+      periodoNumber < 1 ||
+      periodoNumber > 99
+    ) {
+      setFormError("El periodo debe ser un número entero entre 1 y 99.");
+      return;
+    }
+    if (!letraValue) {
+      setFormError("Escribe la letra del grupo.");
+      return;
+    }
+
     setSubmitting(true);
     setFormError(null);
     try {
       const payload = {
-        programa: programa.trim(),
-        periodo: periodo.trim(),
-        letra: letra.trim().toUpperCase(),
+        programa: programaValue,
+        periodo: periodoValue,
+        letra: letraValue,
       };
       const saved = editingGrupo
         ? await updateGrupo(editingGrupo.id, payload)
@@ -152,13 +181,8 @@ export function GruposView({
   }
 
   async function handleDeleteGrupo(grupo: Grupo) {
-    setError(null);
-    try {
-      await deleteGrupo(grupo.id);
-      await loadAll();
-    } catch (err) {
-      setError(String(err));
-    }
+    await deleteGrupo(grupo.id);
+    await loadAll();
   }
 
   const previewId = `${programa.trim() || "PE"}.${
@@ -173,42 +197,17 @@ export function GruposView({
             Grupos y encuentros
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Identidad del grupo: PE.Periodo.Letra · Periodo obligatorio · Carga
-            máxima 40 h/semana
+            Organiza grupos, periodos y encuentros.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl border border-[var(--border-soft)] bg-[#faf9f6] p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setPageTab("grupos")}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 font-medium ${
-                pageTab === "grupos"
-                  ? "bg-white text-[var(--text-main)] shadow-xs"
-                  : "text-[var(--text-muted)]"
-              }`}
-            >
-              Por grupo ({grupos.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setPageTab("encuentros")}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 font-medium ${
-                pageTab === "encuentros"
-                  ? "bg-white text-[var(--text-main)] shadow-xs"
-                  : "text-[var(--text-muted)]"
-              }`}
-            >
-              Todos los encuentros ({encuentros.length})
-            </button>
-          </div>
           {pageTab === "encuentros" ? (
             <BulkDeleteButton label="Eliminar todos los encuentros" itemLabel="encuentros" itemLabelSingular="encuentro" count={encuentros.length} disabled={loading} onConfirm={async () => { await bulkDelete("encuentros"); await loadAll(); }} />
           ) : (
             <div className="flex flex-wrap gap-2">
               <BulkDeleteButton label="Eliminar todos los grupos" itemLabel="grupos" itemLabelSingular="grupo" count={totalGrupos} disabled={loading} onConfirm={async () => { await bulkDelete("grupos"); await loadAll(); }} />
-              <Button variant="primary" onClick={openCreateModal}>
+              <Button data-guide="create-group" variant="primary" onClick={openCreateModal}>
                 <Plus className="h-3.5 w-3.5" />
                 Nuevo grupo
               </Button>
@@ -278,7 +277,7 @@ export function GruposView({
                 {periodoFilter ? ` en el periodo ${periodoFilter}` : ""}.
               </div>
             ) : (
-              <ul className="motion-stagger-list flex flex-col gap-2">
+              <ul data-guide="catalog-list" className="motion-stagger-list flex flex-col gap-2">
                 {grupos.map((g) => {
                   const active = g.id === selectedGrupo?.id;
                   return (
@@ -310,14 +309,11 @@ export function GruposView({
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDeleteGrupo(g)}
-                          title="Eliminar grupo"
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                        </Button>
+                        <ConfirmDeleteButton
+                          targetLabel={`el grupo “${g.id}”`}
+                          buttonLabel={`Eliminar grupo ${g.id}`}
+                          onConfirm={() => handleDeleteGrupo(g)}
+                        />
                       </div>
                     </li>
                   );
@@ -398,7 +394,7 @@ export function GruposView({
       <Modal
         open={modalOpen}
         title={editingGrupo ? `Editar grupo ${editingGrupo.id}` : "Nuevo grupo"}
-        subtitle="El identificador del grupo se construye como PE.Periodo.Letra."
+        subtitle="ID del grupo: PE.Periodo.Letra."
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmitGrupo} className="flex flex-col gap-3 text-xs">
@@ -416,6 +412,7 @@ export function GruposView({
             <input
               type="text"
               required
+              maxLength={30}
               value={programa}
               onChange={(e) => setPrograma(e.target.value)}
               placeholder="Ej. IT2iD"
@@ -426,11 +423,14 @@ export function GruposView({
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
               <span className="font-medium text-[var(--text-main)]">
-                Periodo (obligatorio) *
+              Periodo *
               </span>
               <input
                 type="text"
                 required
+                inputMode="numeric"
+                pattern="[0-9]{1,2}"
+                title="Ingresa un periodo entre 1 y 99."
                 value={periodo}
                 onChange={(e) => setPeriodo(e.target.value)}
                 placeholder="Ej. 01, 04, 07"
@@ -444,6 +444,7 @@ export function GruposView({
               <input
                 type="text"
                 required
+              minLength={1}
                 maxLength={4}
                 value={letra}
                 onChange={(e) => setLetra(e.target.value.toUpperCase())}
@@ -454,7 +455,7 @@ export function GruposView({
           </div>
 
           {formError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
               {formError}
             </div>
           )}
@@ -467,7 +468,7 @@ export function GruposView({
             >
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" disabled={submitting}>
+            <Button type="submit" variant="primary" disabled={!isTauriRuntime() || submitting}>
               {submitting ? "Guardando..." : "Guardar grupo"}
             </Button>
           </div>

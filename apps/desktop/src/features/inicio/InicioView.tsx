@@ -7,7 +7,7 @@ import {
   Play,
   Upload,
   Users,
-} from "lucide-react";
+} from "../../components/icons";
 import { useAppStore } from "../../app/store";
 import { KpiPanel } from "../../components/KpiPanel";
 import { Button } from "../../components/ui/Button";
@@ -88,12 +88,11 @@ export function InicioView() {
             Panel de inicio
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Resumen de carga académica, calidad del horario vigente y accesos
-            rápidos
+            Carga académica, estado del horario y acciones.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="home-header-actions flex flex-wrap items-center gap-2">
           <Button variant="secondary" onClick={() => setActiveView("archivos")}>
             <Archive className="h-3.5 w-3.5" />
             Archivar periodo
@@ -137,12 +136,12 @@ export function InicioView() {
             titulo="KPIs del horario vigente / último borrador"
             subtitulo={
               activeVersion
-                ? `${activeVersion.nombre} (${activeVersion.estado}) · Autoridad: solver CP-SAT`
-                : "Sin versión generada todavía"
+                ? `${activeVersion.nombre} (${activeVersion.estado})`
+                : ""
             }
           />
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div data-guide="summary" className="home-summary-grid grid grid-cols-2 gap-3 sm:grid-cols-4">
             <SummaryCard
               icon={GraduationCap}
               label="Grupos"
@@ -195,15 +194,15 @@ function SummaryCard({
     <button
       type="button"
       onClick={onClick}
-      className="flex cursor-pointer flex-col gap-1.5 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-4 text-left shadow-xs transition-colors hover:border-[var(--navy-primary)]/40 hover:bg-[#faf9f6]"
+      className="melt-bridge-card flex cursor-pointer flex-col gap-2 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 text-left transition-colors hover:border-[var(--accent-mint)]/50 hover:bg-[#faf9f6]"
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-[var(--text-muted)]">
           {label}
         </span>
-        <Icon className="h-4 w-4 text-[var(--navy-primary)]" />
+        <Icon className="h-5 w-5 text-[var(--navy-primary)]" />
       </div>
-      <div className="text-2xl font-bold text-[var(--text-main)]">{value}</div>
+      <div className="text-3xl font-bold text-[var(--text-main)]">{value}</div>
       {extra && (
         <div className="text-[11px] text-[var(--text-muted)]">{extra}</div>
       )}

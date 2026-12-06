@@ -20,6 +20,7 @@ function horaLabel(hora: number): string {
  */
 export function validarMovimientoEnCliente(params: {
   encuentro: Encuentro;
+  encuentros: Encuentro[];
   celdas: CeldaVersion[];
   bloqueos: BloqueoCelda[];
   mascarasFe: Record<string, SolverSlot[]>;
@@ -27,7 +28,7 @@ export function validarMovimientoEnCliente(params: {
   toHora: number;
   fromSlot?: { dia: number; hora: number } | null;
 }): ValidationOutcome {
-  const { encuentro, celdas, bloqueos, mascarasFe, toDia, toHora, fromSlot } =
+  const { encuentro, encuentros, celdas, bloqueos, mascarasFe, toDia, toHora, fromSlot } =
     params;
 
   if (fromSlot && fromSlot.dia === toDia && fromSlot.hora === toHora) {
@@ -91,6 +92,35 @@ export function validarMovimientoEnCliente(params: {
     };
   }
 
+  // H12: el encuentro y el grupo anfitrión no pueden ocupar el mismo slot.
+  const relationConflict = celdas.find((cell) => {
+    if (
+      cell.dia !== toDia ||
+      cell.hora !== toHora ||
+      cell.encuentro_id === encuentro.id ||
+      (fromSlot &&
+        cell.encuentro_id === encuentro.id &&
+        cell.dia === fromSlot.dia &&
+        cell.hora === fromSlot.hora)
+    ) {
+      return false;
+    }
+    const other = encuentros.find((item) => item.id === cell.encuentro_id);
+    if (!other) return false;
+    return (
+      encuentro.grupo_acoplado_id === cell.grupo_id ||
+      encuentro.grupo_id === other.grupo_acoplado_id ||
+      (encuentro.grupo_acoplado_id !== null &&
+        encuentro.grupo_acoplado_id === other.grupo_acoplado_id)
+    );
+  });
+  if (relationConflict) {
+    return {
+      ok: false,
+      motivo: `H12 (acoplamiento): el grupo anfitrión u otro acople ya tiene clase en ${diaLabel(toDia)} ${horaLabel(toHora)}.`,
+    };
+  }
+
   // H2: choque de grupo en destino
   const choqueGrupo = celdas.find(
     (c) =>
@@ -109,6 +139,80 @@ export function validarMovimientoEnCliente(params: {
       ok: false,
       motivo: `H2 (choque de grupo): ${encuentro.grupo_id} ya tiene '${choqueGrupo.asignatura_nombre}' en ${diaLabel(toDia)} ${horaLabel(toHora)}.`,
     };
+  }
+
+  // H11: valida todas las tutorías del día con la ocupación resultante.
+  const dayClasses = celdas
+    .filter((cell) => {
+      if (cell.grupo_id !== encuentro.grupo_id || cell.dia !== toDia) {
+        return false;
+      }
+      return !(
+        fromSlot?.dia === toDia &&
+        cell.encuentro_id === encuentro.id &&
+        cell.hora === fromSlot.hora
+      );
+    })
+    .map((cell) => ({ encuentro_id: cell.encuentro_id, hora: cell.hora }));
+  dayClasses.push({ encuentro_id: encuentro.id, hora: toHora });
+  const dayHasInvalidTutoria = dayClasses.some((candidate) => {
+    const candidateMeeting = encuentros.find(
+      (item) => item.id === candidate.encuentro_id,
+    );
+    return (
+      candidateMeeting?.es_tutoria === true &&
+      (!dayClasses.some(
+        (other) =>
+          other.encuentro_id !== candidate.encuentro_id &&
+          other.hora < candidate.hora,
+      ) ||
+        !dayClasses.some(
+          (other) =>
+            other.encuentro_id !== candidate.encuentro_id &&
+            other.hora > candidate.hora,
+        ))
+    );
+  });
+  if (dayHasInvalidTutoria) {
+    return {
+      ok: false,
+      motivo: "La tutoría no puede ser la primera ni la última clase del día",
+    };
+  }
+
+  if (fromSlot && fromSlot.dia !== toDia) {
+    const sourceDayClasses = celdas
+      .filter(
+        (cell) =>
+          cell.grupo_id === encuentro.grupo_id &&
+          cell.dia === fromSlot.dia &&
+          !(cell.encuentro_id === encuentro.id && cell.hora === fromSlot.hora),
+      )
+      .map((cell) => ({ encuentro_id: cell.encuentro_id, hora: cell.hora }));
+    const sourceInvalid = sourceDayClasses.some((candidate) => {
+      const candidateMeeting = encuentros.find(
+        (item) => item.id === candidate.encuentro_id,
+      );
+      return (
+        candidateMeeting?.es_tutoria === true &&
+        (!sourceDayClasses.some(
+          (other) =>
+            other.encuentro_id !== candidate.encuentro_id &&
+            other.hora < candidate.hora,
+        ) ||
+          !sourceDayClasses.some(
+            (other) =>
+              other.encuentro_id !== candidate.encuentro_id &&
+              other.hora > candidate.hora,
+          ))
+      );
+    });
+    if (sourceInvalid) {
+      return {
+        ok: false,
+        motivo: "La tutoría no puede ser la primera ni la última clase del día",
+      };
+    }
   }
 
   // H3: choque de docente en destino

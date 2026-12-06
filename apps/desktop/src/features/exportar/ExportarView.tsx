@@ -11,10 +11,11 @@ import {
   Loader2,
   Table,
   Users,
-} from "lucide-react";
+} from "../../components/icons";
 import { useAppStore } from "../../app/store";
 import {
   exportarHorario,
+  isTauriRuntime,
   listAsignaturas,
   listDocentes,
   listGrupos,
@@ -229,14 +230,14 @@ export function ExportarView() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto w-full max-w-6xl space-y-5">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text-main)]">
             Exportar horarios y datos
           </h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Genera archivos locales en PDF, Excel (.xlsx) o CSV por grupo, docente, asignatura o ciclo cerrado de encuentros.
+            Exporta PDF, Excel o CSV por grupo, docente o asignatura.
           </p>
         </div>
       </header>
@@ -264,7 +265,7 @@ export function ExportarView() {
       )}
 
       {/* Paso 1: Agrupación */}
-      <section className="rounded-xl border border-[var(--border-soft)] bg-white p-5 shadow-xs">
+      <section data-guide="export-grouping" className="rounded-xl border border-[var(--border-soft)] bg-white p-5 shadow-xs">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">
           1. Qué deseas exportar
         </h2>
@@ -370,7 +371,7 @@ export function ExportarView() {
           <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">
             3. Formato de salida
           </h2>
-          <div className="space-y-2.5">
+          <div data-guide="export-formats" className="space-y-2.5">
             {FORMATOS.map((fmt) => {
               const Icon = fmt.icon;
               const active = formato === fmt.id;
@@ -424,9 +425,10 @@ export function ExportarView() {
 
         <button
           type="button"
+          data-guide="export-save"
           onClick={() => void handleExport()}
-          disabled={exporting || loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--navy-primary)] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[var(--navy-hover)] disabled:cursor-not-allowed disabled:bg-[#A0AEC0]"
+          disabled={exporting || loading || !isTauriRuntime()}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--navy-primary)] px-5 py-2.5 text-sm font-semibold text-[#171717] shadow-xs transition-colors hover:bg-[var(--navy-hover)] disabled:cursor-not-allowed disabled:bg-[#343434] disabled:text-[#929292]"
         >
           {exporting ? (
             <>

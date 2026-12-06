@@ -7,12 +7,13 @@ import {
   FolderOpen,
   RefreshCw,
   Upload,
-} from "lucide-react";
+} from "../../components/icons";
 import { Button } from "../../components/ui/Button";
 import { useAppStore } from "../../app/store";
 import {
   ejecutarImportacion,
   generarPlantillaImportacion,
+  isTauriRuntime,
   pickImportFile,
   pickSaveTemplateFile,
   previewImportacion,
@@ -248,8 +249,7 @@ export function ImportarView() {
             Importar datos (.xlsx / .csv)
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Lectura 100 % local sin internet · Vista previa antes de guardar ·
-            Re-importar actualiza sin duplicar
+            Carga CSV o XLSX y revisa los datos antes de guardarlos.
           </p>
         </div>
 
@@ -258,6 +258,7 @@ export function ImportarView() {
             size="sm"
             variant="secondary"
             onClick={() => void handleDownloadTemplate("xlsx")}
+            disabled={!isTauriRuntime()}
           >
             <Download className="h-3.5 w-3.5" />
             Plantilla .xlsx
@@ -266,6 +267,7 @@ export function ImportarView() {
             size="sm"
             variant="secondary"
             onClick={() => void handleDownloadTemplate("csv")}
+            disabled={!isTauriRuntime()}
           >
             <Download className="h-3.5 w-3.5" />
             Plantilla .csv
@@ -278,7 +280,7 @@ export function ImportarView() {
           <div className="text-xs font-semibold text-[var(--text-main)]">
             1. Tipo de carga
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div data-guide="import-type" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {TIPOS_CARGA.map((item) => {
               const active = tipo === item.id;
               return (
@@ -325,7 +327,7 @@ export function ImportarView() {
               .csv. Nada se guarda hasta pulsar &ldquo;Importar&rdquo;.
             </p>
             <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-              <Button variant="primary" onClick={() => void handleChooseFile()}>
+              <Button data-guide="import-file" variant="primary" disabled={!isTauriRuntime()} onClick={() => void handleChooseFile()}>
                 <FolderOpen className="h-3.5 w-3.5" />
                 Elegir archivo
               </Button>
@@ -383,7 +385,7 @@ export function ImportarView() {
       )}
 
       {preview && !loadingPreview && (
-        <div className="flex flex-col gap-4">
+        <div data-guide="import-preview" className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] px-5 py-4 shadow-xs">
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <span className="rounded-full bg-[#faf9f6] px-3 py-1 font-medium text-[var(--text-main)]">

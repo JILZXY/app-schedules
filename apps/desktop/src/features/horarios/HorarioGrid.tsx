@@ -1,6 +1,6 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import type { CSSProperties } from "react";
-import { Ban, Pin } from "lucide-react";
+import { Ban, Pin } from "../../components/icons";
 import { getContrastTextColor } from "../../lib/colors";
 import { DIAS, HORAS, getInitials } from "../../lib/format";
 import type { BloqueoCelda, CeldaVersion } from "../../lib/types";
@@ -10,6 +10,7 @@ export type HorarioViewMode = "grupo" | "docente" | "asignatura";
 interface HorarioGridProps {
   mode: HorarioViewMode;
   celdas: CeldaVersion[];
+  acoples?: Array<{ dia: number; hora: number; etiqueta: string }>;
   bloqueos?: BloqueoCelda[];
   editable: boolean;
   selectedSlot: { dia: number; hora: number } | null;
@@ -21,6 +22,7 @@ interface HorarioGridProps {
 export function HorarioGrid({
   mode,
   celdas,
+  acoples = [],
   bloqueos = [],
   editable,
   selectedSlot,
@@ -50,17 +52,23 @@ export function HorarioGrid({
 
   return (
     <div className="overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] shadow-xs">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left">
+      <div data-guide="schedule-grid" className="horario-grid-scroll overflow-x-auto">
+        <table className="w-full table-fixed border-collapse text-left">
+          <colgroup>
+            <col style={{ width: "12%" }} />
+            {DIAS.map(({ dia }) => (
+              <col key={dia} style={{ width: "17.6%" }} />
+            ))}
+          </colgroup>
           <thead>
             <tr className="border-b border-[var(--border-soft)] bg-[#faf9f6]">
-              <th className="w-32 px-4 py-3 text-xs font-semibold tracking-wide text-[var(--text-muted)] uppercase">
+              <th className="px-3 py-3 text-xs font-semibold tracking-wide text-[var(--text-muted)] uppercase">
                 Hora
               </th>
               {DIAS.map(({ dia, nombre }) => (
                 <th
                   key={dia}
-                  className="min-w-40 border-l border-[var(--border-soft)] px-3 py-3 text-center text-xs font-semibold tracking-wide text-[var(--text-main)] uppercase"
+                  className="border-l border-[var(--border-soft)] px-2 py-3 text-center text-xs font-semibold tracking-wide text-[var(--text-main)] uppercase"
                 >
                   {nombre}
                 </th>
@@ -84,6 +92,9 @@ export function HorarioGrid({
                 {DIAS.map(({ dia }) => {
                   const list = cellMap.get(`${dia}-${hora}`) ?? [];
                   const primary = list[0] ?? null;
+                  const acopleNotes = acoples.filter(
+                    (mark) => mark.dia === dia && mark.hora === hora,
+                  );
                   const bounds = dayBounds.get(dia);
                   const isInternalGap =
                     !primary &&
@@ -127,6 +138,7 @@ export function HorarioGrid({
                       dia={dia}
                       hora={hora}
                       cells={list}
+                      acopleNotes={acopleNotes.map((mark) => mark.etiqueta)}
                       editable={editable && mode === "grupo"}
                       isInternalGap={isInternalGap}
                       isSelected={isSelected}
@@ -153,6 +165,7 @@ function SlotCell({
   dia,
   hora,
   cells,
+  acopleNotes,
   editable,
   isInternalGap,
   isSelected,
@@ -167,6 +180,7 @@ function SlotCell({
   dia: number;
   hora: number;
   cells: CeldaVersion[];
+  acopleNotes: string[];
   editable: boolean;
   isInternalGap: boolean;
   isSelected: boolean;
@@ -218,6 +232,15 @@ function SlotCell({
               isPinned={isPinned && idx === 0}
             />
           ))}
+          {acopleNotes.map((note) => (
+            <span
+              key={note}
+              className="truncate rounded-md border border-sky-200 bg-sky-50/70 px-2 py-0.5 text-[9px] text-sky-700"
+              title={note}
+            >
+              {note}
+            </span>
+          ))}
         </div>
       ) : (
         <div
@@ -233,7 +256,17 @@ function SlotCell({
               aria-label="Tiene bloqueos en este slot"
             />
           )}
-          <span>{isInternalGap ? "Hueco" : "—"}</span>
+          {acopleNotes.length > 0 ? (
+            <span className="flex flex-col gap-0.5 text-[9px] leading-tight text-sky-700">
+              {acopleNotes.map((note) => (
+                <span key={note} className="truncate" title={note}>
+                  {note}
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span>{isInternalGap ? "Hueco" : "—"}</span>
+          )}
         </div>
       )}
     </td>
@@ -269,16 +302,14 @@ function DraggableCellCard({
   const cardColor =
     mode === "docente" ? cell.docente_color : cell.asignatura_color;
 
-  const style = transform
-    ? {
-        transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
-        backgroundColor: cardColor,
-        color: getContrastTextColor(cardColor),
-      }
-    : {
-        backgroundColor: cardColor,
-        color: getContrastTextColor(cardColor),
-      };
+  const style = {
+    ...(transform
+      ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
+      : {}),
+    backgroundColor: cardColor,
+    borderColor: "rgba(16, 16, 16, 0.22)",
+    color: getContrastTextColor(cardColor),
+  };
 
   return (
     <div
@@ -286,12 +317,12 @@ function DraggableCellCard({
       style={style}
       {...(editable ? attributes : {})}
       {...(editable ? listeners : {})}
-      className={`flex h-13 w-full flex-col justify-between rounded-xl border border-black/10 px-2.5 py-1.5 shadow-2xs ${
+      className={`flex min-h-[64px] w-full flex-col justify-between gap-1 rounded-lg border px-3 py-2 text-[#101010] ${
         editable ? "cursor-grab active:cursor-grabbing" : ""
       } ${isDragging ? "z-40 opacity-85 shadow-lg" : ""}`}
     >
       <div className="flex items-center justify-between gap-1">
-        <span className="truncate text-[11px] font-semibold">
+        <span className="min-w-0 flex-1 truncate text-[12px] font-semibold leading-tight">
           {mode === "grupo"
             ? cell.asignatura_nombre
             : mode === "docente"
@@ -299,20 +330,45 @@ function DraggableCellCard({
               : cell.grupo_id}
         </span>
         {isPinned && (
-          <Pin className="h-3 w-3 shrink-0 fill-current text-[var(--text-main)]" />
+          <Pin
+            className="schedule-pin-icon h-3 w-3 shrink-0"
+            style={{
+              filter:
+                getContrastTextColor(cardColor) === "#101010"
+                  ? "brightness(0) saturate(100%)"
+                  : "brightness(0) invert(0.92)",
+            }}
+          />
+        )}
+        {cell.es_tutoria && (
+          <span
+            className="schedule-cell-tag max-w-[42%] shrink-0 truncate rounded px-1.5 py-0.5 text-[10px] font-semibold"
+            title="Tutoría grupal"
+          >
+            Tutoría grupal
+          </span>
+        )}
+        {cell.grupo_acoplado_id && (
+          <span
+            className="schedule-cell-tag max-w-[42%] shrink-0 truncate rounded px-1.5 py-0.5 text-[10px] font-semibold"
+            title={`Acoplada a ${cell.grupo_acoplado_id}`}
+          >
+            Acoplada a {cell.grupo_acoplado_id}
+          </span>
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 text-[10px] opacity-85">
+      <div className="flex items-center gap-1.5 text-[11px] leading-tight opacity-90">
         {mode === "docente" ? (
           <span className="truncate">{cell.asignatura_nombre}</span>
         ) : (
           <>
             <span
-              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-black/15 text-[8px] font-bold"
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold"
               style={{
-                backgroundColor: cell.docente_color,
-                color: getContrastTextColor(cell.docente_color),
+                backgroundColor: "#3a3a3a",
+                borderColor: cell.docente_color,
+                color: "#f1f1f1",
               }}
             >
               {getInitials(cell.docente_nombre)}

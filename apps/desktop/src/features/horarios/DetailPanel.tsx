@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ArrowRightLeft, Ban, Pin, PinOff, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Ban, Pin, PinOff } from "../../components/icons";
 import { Button } from "../../components/ui/Button";
+import { ConfirmDeleteButton } from "../../components/ui/ConfirmDeleteButton";
 import { getContrastTextColor } from "../../lib/colors";
 import { DIAS, HORAS, getInitials } from "../../lib/format";
 import type { BloqueoCelda, CeldaVersion, Encuentro } from "../../lib/types";
@@ -195,14 +196,17 @@ export function DetailPanel({
               </Button>
             )}
 
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => void onQuitar(selectedCell)}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Quitar de este slot
-            </Button>
+            <ConfirmDeleteButton
+              targetLabel={`la clase “${enc?.asignatura_nombre ?? "seleccionada"}” del horario`}
+              buttonLabel="Quitar de este slot"
+              showButtonLabel
+              dialogTitle="Quitar clase del horario"
+              modalSubtitle="El encuentro seguirá disponible para volver a asignarlo."
+              confirmationMessage={`Se quitará “${enc?.asignatura_nombre ?? "la clase seleccionada"}” de ${diaNombre}, ${horaRango}.`}
+              confirmLabel="Quitar"
+              processingLabel="Quitando..."
+              onConfirm={() => onQuitar(selectedCell)}
+            />
           </div>
         )}
       </div>

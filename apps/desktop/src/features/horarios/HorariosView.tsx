@@ -18,16 +18,17 @@ import {
   RotateCcw,
   Send,
   X,
-} from "lucide-react";
+} from "../../components/icons";
 import { useAppStore } from "../../app/store";
 import { KpiPanel } from "../../components/KpiPanel";
 import { Button } from "../../components/ui/Button";
 import { Modal } from "../../components/ui/Modal";
+import { runTrackedGeneration } from "../../lib/generation";
 import {
   colocarCelda,
   crearBorradorVacio,
-  generarHorario,
   getHorarioVersion,
+  isTauriRuntime,
   listAsignaturas,
   listDocentes,
   listGrupos,
@@ -66,6 +67,7 @@ export function HorariosView() {
   const selectedVersionId = useAppStore((s) => s.selectedVersionId);
   const setSelectedVersionId = useAppStore((s) => s.setSelectedVersionId);
   const setMotionPause = useAppStore((s) => s.setMotionPause);
+  const activeGeneration = useAppStore((s) => s.activeGeneration);
 
   const [versiones, setVersiones] = useState<HorarioVersionResumen[]>([]);
   const [contexto, setContexto] = useState<HorarioContextoVersion | null>(null);
@@ -236,6 +238,21 @@ export function HorariosView() {
     [allEncuentros, selectedGrupoId],
   );
 
+  const marcasAcople = useMemo(() => {
+    if (viewMode !== "grupo" || !selectedGrupoId) return [];
+    const byId = new Map(allEncuentros.map((item) => [item.id, item]));
+    return allCeldas.flatMap((cell) => {
+      const source = byId.get(cell.encuentro_id);
+      return source?.grupo_acoplado_id === selectedGrupoId
+        ? [{
+            dia: cell.dia,
+            hora: cell.hora,
+            etiqueta: `Acople: ${source.asignatura_nombre} (${source.grupo_id})`,
+          }]
+        : [];
+    });
+  }, [viewMode, selectedGrupoId, allCeldas, allEncuentros]);
+
   const visibleBloqueos = useMemo(() => {
     if (viewMode !== "grupo") return [];
     const encIds = new Set(encuentrosGrupo.map((e) => e.id));
@@ -272,6 +289,7 @@ export function HorariosView() {
 
     const check = validarMovimientoEnCliente({
       encuentro: enc,
+      encuentros: allEncuentros,
       celdas: allCeldas,
       bloqueos: allBloqueos,
       mascarasFe,
@@ -317,6 +335,7 @@ export function HorariosView() {
 
     const check = validarMovimientoEnCliente({
       encuentro: enc,
+      encuentros: allEncuentros,
       celdas: allCeldas,
       bloqueos: allBloqueos,
       mascarasFe,
@@ -407,6 +426,7 @@ export function HorariosView() {
 
     const res = validarMovimientoEnCliente({
       encuentro: enc,
+      encuentros: allEncuentros,
       celdas: allCeldas,
       bloqueos: allBloqueos,
       mascarasFe,
@@ -494,12 +514,12 @@ export function HorariosView() {
   }
 
   async function handleRegenerarConPins() {
-    setMotionPause("generacion", true);
+    if (useAppStore.getState().activeGeneration) return;
     setBusyAction(true);
     setConflictError(null);
     setNotice(null);
     try {
-      const res = await generarHorario({
+      const res = await runTrackedGeneration({
         source_version_id: activeVersion?.id ?? null,
         fase1_time_limit_seconds: 30,
         time_limit_seconds: 120,
@@ -522,7 +542,6 @@ export function HorariosView() {
       setConflictError(String(err));
     } finally {
       setBusyAction(false);
-      setMotionPause("generacion", false);
     }
   }
 
@@ -534,7 +553,7 @@ export function HorariosView() {
       onDragCancel={() => setActiveDrag(null)}
     >
       <section className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] px-5 py-4 shadow-xs">
+        <div className="horario-subnav flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] px-5 py-4 shadow-xs">
           <div>
             <h1 className="text-lg font-semibold text-[var(--text-main)]">
               Horario semanal
@@ -550,7 +569,7 @@ export function HorariosView() {
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <div
-              className="relative grid grid-cols-3 rounded-xl border border-[var(--border-soft)] bg-[#faf9f6] p-0.5"
+              className="horario-view-tabs relative grid grid-cols-3 rounded-xl border border-[var(--border-soft)] bg-[#faf9f6] p-0.5"
             >
               <span
                 className="view-tabs-indicator"
@@ -569,9 +588,9 @@ export function HorariosView() {
                     setMovingOrigin(null);
                     setPaletteEncuentroId(null);
                   }}
-                  className={`relative z-10 cursor-pointer rounded-lg px-3 py-1.5 text-center font-medium ${
+                  className={`horario-view-tab relative z-10 cursor-pointer rounded-lg px-3 py-1.5 text-center font-medium ${viewMode === tab.id ? "is-active" : ""} ${
                     viewMode === tab.id
-                      ? "text-white"
+                      ? "text-[#111214]"
                       : "text-[var(--text-muted)]"
                   }`}
                 >
@@ -607,7 +626,7 @@ export function HorariosView() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] px-4 py-3 text-xs shadow-xs">
+        <div data-guide="schedule-actions" className="horario-actions-toolbar flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] px-4 py-3 text-xs shadow-xs">
           <div className="flex flex-wrap items-center gap-2">
             {viewMode === "grupo" && (
               <>
@@ -689,7 +708,7 @@ export function HorariosView() {
             <Button
               size="sm"
               variant="secondary"
-              disabled={busyAction}
+              disabled={busyAction || !isTauriRuntime()}
               onClick={() => void handleCrearBorrador()}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -699,11 +718,11 @@ export function HorariosView() {
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={busyAction}
+                disabled={busyAction || Boolean(activeGeneration) || !isTauriRuntime()}
                 onClick={() => void handleRegenerarConPins()}
               >
                 <Play className="h-3.5 w-3.5" />
-                Re-generar con pins
+                {activeGeneration ? "Generación en curso..." : "Re-generar con pins"}
               </Button>
             )}
             {versiones.length >= 2 && (
@@ -818,14 +837,14 @@ export function HorariosView() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <div className="grid grid-cols-1 gap-4 2xl:grid-cols-12">
               <div className="flex flex-col gap-3 xl:col-span-9">
                 {grupoClientKpis && selectedGrupoId && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-soft)] bg-white px-4 py-2 text-xs">
+                  <div className="horario-kpi-summary flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-soft)] bg-white px-4 py-2 text-xs">
                     <span className="font-semibold text-[var(--text-main)]">
                       {selectedGrupoId} (resumen visual):
                     </span>
-                    <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-muted)]">
+                    <div className="horario-kpi-summary-values flex min-w-0 flex-wrap gap-3 text-[11px] text-[var(--text-muted)]">
                       <span>
                         Bloques 2 h:{" "}
                         <strong className="text-[var(--text-main)]">
@@ -858,6 +877,7 @@ export function HorariosView() {
                   key={viewMode}
                   mode={viewMode}
                   celdas={visibleCeldas}
+                  acoples={marcasAcople}
                   bloqueos={visibleBloqueos}
                   editable={Boolean(isEditable)}
                   selectedSlot={selectedSlot}
@@ -881,7 +901,7 @@ export function HorariosView() {
                 )}
               </div>
 
-              <div className="xl:col-span-3">
+              <div data-guide="schedule-detail" className="xl:col-span-3">
                 <DetailPanel
                   editable={Boolean(isEditable) && viewMode === "grupo"}
                   grupoId={selectedGrupoId}
@@ -974,8 +994,8 @@ export function HorariosView() {
               titulo="Calidad global de la versión"
               subtitulo={
                 activeVersion
-                  ? `${activeVersion.nombre} (${activeVersion.estado}) · Autoridad: solver CP-SAT`
-                  : "Autoridad: solver CP-SAT"
+                  ? `${activeVersion.nombre} (${activeVersion.estado})`
+                  : ""
               }
             />
           </>

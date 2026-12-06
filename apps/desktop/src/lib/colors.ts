@@ -1,18 +1,15 @@
-/**
- * Paleta pastel para asignaturas y docentes. Se mantiene igual que el
- * valor por defecto aplicado al importar o crear registros en Tauri.
- */
+/** Colores vivos para distinguir materias y docentes sobre la interfaz oscura. */
 export const COLOR_PALETTE = [
-  "#F2C6C6",
-  "#F5D9A8",
-  "#C8E6C9",
-  "#B3D9F2",
-  "#D9C8F2",
-  "#F2E6B3",
-  "#BFE8E0",
-  "#F2B8D0",
-  "#C6D6F2",
-  "#E8D5B5",
+  "#05B2DC",
+  "#E8AA14",
+  "#9FD356",
+  "#F07167",
+  "#B69AF4",
+  "#62C8A5",
+  "#F28A4B",
+  "#E974A6",
+  "#7FA7F5",
+  "#C9C85D",
 ] as const;
 
 export function getNextFreeColor(usedColors: readonly string[]): string {
@@ -26,16 +23,21 @@ export function getNextFreeColor(usedColors: readonly string[]): string {
 }
 
 export function getContrastTextColor(hex: string): string {
-  const clean = hex.replace("#", "").trim();
-  if (clean.length !== 6) {
-    return "#1A202C";
-  }
-  const r = Number.parseInt(clean.slice(0, 2), 16);
-  const g = Number.parseInt(clean.slice(2, 4), 16);
-  const b = Number.parseInt(clean.slice(4, 6), 16);
-  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
-    return "#1A202C";
-  }
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.62 ? "#1A202C" : "#FFFFFF";
+  const match = /^#?([\da-f]{6})$/i.exec(hex.trim());
+  if (!match) return "#101010";
+
+  const channels = match[1].match(/.{2}/g);
+  if (!channels) return "#101010";
+
+  const linear = channels.map((channel) => {
+    const value = Number.parseInt(channel, 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance =
+    0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  const darkLuminance = 0.0052;
+  const darkContrast = (luminance + 0.05) / (darkLuminance + 0.05);
+  const lightContrast = 1.05 / (luminance + 0.05);
+
+  return darkContrast >= lightContrast ? "#101010" : "#F4F4F4";
 }

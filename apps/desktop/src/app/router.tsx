@@ -1,8 +1,4 @@
-import {
-  AsignaturasView,
-  DocentesView,
-  GruposView,
-} from "../features/datos";
+import { AsignaturasView, DocentesView, GruposView } from "../features/datos";
 import { DisponibilidadEditor, MascaraEncuentroModal } from "../features/disponibilidad";
 import { ExportarView } from "../features/exportar";
 import { GenerarView } from "../features/generar";
@@ -12,58 +8,27 @@ import { InicioView } from "../features/inicio";
 import { ManualView } from "../features/manual/ManualView";
 import { ArchivosView } from "../features/archivos/ArchivosView";
 import { useAppStore } from "./store";
+import { getMainSection } from "./navigation";
+import { Workspace } from "./Workspace";
 
 export function AppRouter() {
   const activeView = useAppStore((state) => state.activeView);
+  const area = getMainSection(activeView);
 
-  if (activeView === "inicio") {
-    return <InicioView />;
-  }
-
-  if (activeView === "horarios") {
-    return <HorariosView />;
-  }
-
-  if (activeView === "grupos") {
+  if (area === "datos") {
     return (
-      <GruposView
-        renderDisponibilidad={(props) => <DisponibilidadEditor {...props} />}
-        renderMascaraEncuentro={(props) => <MascaraEncuentroModal {...props} />}
-      />
+      <Workspace area="datos">
+        {activeView === "importar" ? <ImportarView />
+          : activeView === "asignaturas" ? <AsignaturasView renderDisponibilidad={(props) => <DisponibilidadEditor {...props} />} />
+          : activeView === "docentes" ? <DocentesView renderDisponibilidad={(props) => <DisponibilidadEditor {...props} />} />
+          : <GruposView mode={activeView === "encuentros" ? "encuentros" : "grupos"} renderDisponibilidad={(props) => <DisponibilidadEditor {...props} />} renderMascaraEncuentro={(props) => <MascaraEncuentroModal {...props} />} />}
+      </Workspace>
     );
   }
-
-  if (activeView === "asignaturas") {
-    return (
-      <AsignaturasView
-        renderDisponibilidad={(props) => <DisponibilidadEditor {...props} />}
-      />
-    );
+  if (area === "horarios") {
+    return <Workspace area="horarios">{activeView === "generar" ? <GenerarView /> : activeView === "exportar" ? <ExportarView /> : <HorariosView />}</Workspace>;
   }
-
-  if (activeView === "docentes") {
-    return (
-      <DocentesView
-        renderDisponibilidad={(props) => <DisponibilidadEditor {...props} />}
-      />
-    );
-  }
-
-  if (activeView === "importar") {
-    return <ImportarView />;
-  }
-
-  if (activeView === "exportar") {
-    return <ExportarView />;
-  }
-
-  if (activeView === "manual") {
-    return <ManualView />;
-  }
-
-  if (activeView === "archivos") {
-    return <ArchivosView />;
-  }
-
-  return <GenerarView />;
+  if (activeView === "manual") return <ManualView />;
+  if (activeView === "archivos") return <ArchivosView />;
+  return <InicioView />;
 }

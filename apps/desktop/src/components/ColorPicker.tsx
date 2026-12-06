@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check } from "./icons";
 import { COLOR_PALETTE, getContrastTextColor } from "../lib/colors";
 
 interface ColorPickerProps {
@@ -22,7 +22,7 @@ export function ColorPicker({
           {normalized}
         </span>
       </div>
-      <div className="grid grid-cols-8 gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[#faf9f6] p-2">
+      <div className="grid grid-cols-5 gap-2 rounded-xl border border-[var(--border-soft)] bg-[#faf9f6] p-3 sm:grid-cols-10">
         {COLOR_PALETTE.map((hex) => {
           const selected = hex === normalized;
           return (
@@ -37,13 +37,13 @@ export function ColorPicker({
                 backgroundColor: hex,
                 color: getContrastTextColor(hex),
               }}
-              className={`flex h-7 w-full cursor-pointer items-center justify-center rounded-lg border transition-transform ${
+              className={`flex h-9 w-full cursor-pointer items-center justify-center rounded-lg border transition-transform ${
                 selected
                   ? "scale-105 border-[var(--navy-primary)] ring-2 ring-[var(--navy-primary)]/30"
                   : "border-black/10 hover:scale-105"
               }`}
             >
-              {selected && <Check className="h-3.5 w-3.5 stroke-[2.5]" />}
+              {selected && <Check className="color-picker-check h-4 w-4" />}
             </button>
           );
         })}

@@ -1,4 +1,4 @@
-import { Check, X } from "lucide-react";
+import { Check, X } from "./icons";
 import { DIAS, HORAS } from "../lib/format";
 import type { DisponibilidadSlot } from "../lib/types";
 

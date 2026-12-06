@@ -1,0 +1,68 @@
+:root {
+  --guide-accent: #e5e5e5;
+  --guide-accent-ink: #171717;
+  --guide-veil: rgb(0 0 0 / 48%);
+}
+
+:root[data-theme="light"] {
+  --guide-accent: #1b258d;
+  --guide-accent-ink: #ffffff;
+  --guide-veil: rgb(26 33 62 / 30%);
+}
+
+.manual-reference { width: 100%; max-width: 1120px; margin-inline: auto; }
+.manual-section { border-bottom: 1px solid var(--border-soft); }
+.manual-section-heading { margin: 0; }
+.manual-section-heading > button { display: flex; width: 100%; align-items: center; gap: 18px; padding: 22px 4px; border: 0; background: transparent; color: var(--text-main); text-align: left; cursor: pointer; }
+.manual-section-heading > button:hover { color: var(--guide-accent); }
+.manual-section-heading > button > span:not(.manual-section-toggle) { display: flex; flex: 1; flex-direction: column; gap: 5px; }
+.manual-section-heading strong { font-size: 22px; font-weight: 400; line-height: 1.25; }
+.manual-section-heading small { font: 400 12px/1.5 "Montserrat Variable", sans-serif; color: var(--text-muted); }
+.manual-section-toggle { flex: 0 0 auto; padding: 8px; color: var(--text-muted); font: 400 22px/1 sans-serif; }
+.manual-topics { padding: 0 4px 12px 42px; animation: guide-content-in 200ms ease both; }
+.manual-topic { padding: 20px 0; border-top: 1px solid var(--border-soft); }
+.manual-topic-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; margin-bottom: 10px; }
+.manual-group-heading { margin: 12px 0 14px; font-size: 22px; line-height: 1.4; }
+.manual-topic-group + .manual-topic-group { margin-top: 28px; }
+.manual-topic-heading h4 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.manual-topic p { max-width: 850px; margin: 0; font-size: 13px; line-height: 1.8; }
+.manual-topic .manual-topic-note { margin-top: 8px; color: var(--text-muted); font-size: 12px; }
+
+@media (max-width: 650px) {
+  .manual-section-heading > button { gap: 12px; padding-block: 18px; }
+  .manual-section-heading strong { font-size: 20px; }
+  .manual-topics { padding-left: 4px; }
+}
+
+.guide-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 40px; padding: 10px 15px; border: 1px solid transparent; border-radius: 12px; font: 600 12px/1.35 "Montserrat Variable", sans-serif; cursor: pointer; text-align: center; }
+.guide-button-primary { background: var(--guide-accent); color: var(--guide-accent-ink); }
+.guide-button-primary:hover { filter: brightness(1.1); }
+.guide-button-primary .plumpy-icon { filter: brightness(0); }
+[data-theme="light"] .guide-button-primary .plumpy-icon { filter: brightness(0) invert(1); }
+.guide-button-secondary { background: var(--bg-subtle); border-color: var(--border-soft); color: var(--text-main); }
+.guide-button-secondary:hover { background: var(--bg-raised); border-color: var(--border-control); }
+.guide-button:disabled, .guide-text-button:disabled { opacity: .4; cursor: default; }
+.guide-text-button { width: fit-content; padding: 4px 0; border: 0; background: none; color: var(--guide-accent); font: 550 11px/1.5 "Montserrat Variable", sans-serif; cursor: pointer; }
+.guide-text-button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+.guide-eyebrow { font: 650 10px/1.5 "Montserrat Variable", sans-serif; letter-spacing: .1em; color: var(--guide-accent); }
+.guide-layer { position: fixed; inset: 0; z-index: 2000; isolation: isolate; font-family: "Montserrat Variable", sans-serif; color: var(--text-main); }
+.guide-veil { position: absolute; inset: 0; background: var(--guide-veil); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); transition: clip-path 320ms cubic-bezier(.2,.8,.2,1); }
+.guide-spotlight { position: absolute; pointer-events: none; border: 2px solid var(--guide-accent); border-radius: 13px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--guide-accent) 12%, transparent); transition: left 320ms cubic-bezier(.2,.8,.2,1), top 320ms cubic-bezier(.2,.8,.2,1), width 320ms cubic-bezier(.2,.8,.2,1), height 320ms cubic-bezier(.2,.8,.2,1); }
+.guide-toast { position: absolute; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 22px; border: 1px solid var(--border-control); border-radius: 22px; background: var(--bg-card); box-shadow: 0 18px 80px rgb(0 0 0 / 30%); transition: left 320ms cubic-bezier(.2,.8,.2,1), top 320ms cubic-bezier(.2,.8,.2,1); animation: guide-toast-in 320ms cubic-bezier(.2,.8,.2,1) both; }
+.guide-toast-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.guide-toast[data-position-ready="false"] { visibility: hidden; animation: none; transition: none; }
+.guide-close { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border: 0; border-radius: 50%; background: var(--bg-subtle); cursor: pointer; }
+.guide-stage-picker { width: 100%; margin-top: 12px; padding: 9px 8px; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--bg-subtle); color: var(--text-muted); font: 500 11px/1.5 "Montserrat Variable", sans-serif; }
+.guide-toast-content { padding: 20px 0; animation: guide-content-in 270ms ease both; }
+.guide-toast-content h2 { margin: 0 0 12px; font: 400 28px/1.15 "Bree Serif", Georgia, serif; letter-spacing: -.02em; }
+.guide-toast-content > p { margin: 0 0 12px; font-size: 13px; line-height: 1.7; color: var(--text-muted); }
+.guide-toast-content .guide-missing { padding: 10px; border-left: 2px solid var(--guide-accent); background: var(--bg-subtle); font-size: 11px; }
+.guide-toast-content .guide-tip { padding: 12px; margin-top: 10px; margin-bottom: 0; border-radius: 10px; background: var(--bg-subtle); font-size: 12px; animation: guide-content-in 220ms ease both; }
+.guide-toast-actions { display: flex; gap: 10px; justify-content: space-between; margin-top: 20px; }
+.guide-explore { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; padding: 14px 0 0; border: 0; background: transparent; color: var(--text-muted); font: 500 11px/1.5 "Montserrat Variable", sans-serif; cursor: pointer; }
+.guide-explore:hover { color: var(--guide-accent); }
+@keyframes guide-toast-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes guide-content-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .guide-layer *, .manual-reference *, .guide-layer *::before, .manual-reference *::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

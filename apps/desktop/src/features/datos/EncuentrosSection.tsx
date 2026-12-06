@@ -1,6 +1,8 @@
+import { isTauriRuntime } from "../../lib/tauri";
 import { useState, type FormEvent } from "react";
-import { AlertTriangle, Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Eye, Pencil, Plus } from "../../components/icons";
 import { Button } from "../../components/ui/Button";
+import { ConfirmDeleteButton } from "../../components/ui/ConfirmDeleteButton";
 import { Modal } from "../../components/ui/Modal";
 import { formatPeriodo, getInitials } from "../../lib/format";
 import {
@@ -36,6 +38,8 @@ export function EncuentrosSection({
   const [asignaturaId, setAsignaturaId] = useState("");
   const [docenteId, setDocenteId] = useState("");
   const [horas, setHoras] = useState(4);
+  const [esTutoria, setEsTutoria] = useState(false);
+  const [grupoAcopladoId, setGrupoAcopladoId] = useState("");
   const [confirmPeriodoMismatch, setConfirmPeriodoMismatch] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +55,11 @@ export function EncuentrosSection({
 
   const selectedGrupo = grupos.find((g) => g.id === grupoId) ?? null;
   const selectedAsig = asignaturas.find((a) => a.id === asignaturaId) ?? null;
+  const gruposAnfitriones = selectedGrupo
+    ? grupos.filter(
+        (g) => g.id !== selectedGrupo.id && g.periodo !== selectedGrupo.periodo,
+      )
+    : [];
   const periodoNumber = selectedGrupo
     ? Number.parseInt(selectedGrupo.periodo, 10)
     : Number.NaN;
@@ -77,6 +86,8 @@ export function EncuentrosSection({
     setAsignaturaId(compatibleAsig?.id ?? "");
     setDocenteId(docentes[0]?.id ?? "");
     setHoras(4);
+    setEsTutoria(false);
+    setGrupoAcopladoId("");
     setConfirmPeriodoMismatch(false);
     setError(null);
     setModalOpen(true);
@@ -88,6 +99,8 @@ export function EncuentrosSection({
     setAsignaturaId(item.asignatura_id);
     setDocenteId(item.docente_id);
     setHoras(item.horas_semanales);
+    setEsTutoria(item.es_tutoria);
+    setGrupoAcopladoId(item.grupo_acoplado_id ?? "");
     setConfirmPeriodoMismatch(!item.periodo_valido);
     setError(null);
     setModalOpen(true);
@@ -114,6 +127,8 @@ export function EncuentrosSection({
         asignatura_id: asignaturaId,
         docente_id: docenteId,
         horas_semanales: horas,
+        es_tutoria: esTutoria,
+        grupo_acoplado_id: grupoAcopladoId || null,
         forzar_periodo: periodoIncompatible ? confirmPeriodoMismatch : false,
       };
       if (editing) {
@@ -131,20 +146,15 @@ export function EncuentrosSection({
   }
 
   async function handleDelete(item: Encuentro) {
-    setError(null);
-    try {
-      await deleteEncuentro(item.id);
-      await onRefresh();
-    } catch (err) {
-      setError(String(err));
-    }
+    await deleteEncuentro(item.id);
+    await onRefresh();
   }
 
   const faltanCatalogos =
     grupos.length === 0 || asignaturas.length === 0 || docentes.length === 0;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-guide="encounters" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[var(--text-main)]">
@@ -163,6 +173,7 @@ export function EncuentrosSection({
         </div>
 
         <Button
+          data-guide="create-encounter"
           variant="primary"
           size="sm"
           onClick={openCreate}
@@ -235,6 +246,16 @@ export function EncuentrosSection({
                           No corresponde al periodo
                         </span>
                       )}
+                      {item.es_tutoria && (
+                        <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">
+                          Tutoría grupal
+                        </span>
+                      )}
+                      {item.grupo_acoplado_id && (
+                        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+                          Acoplada a {item.grupo_acoplado_id}
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="px-3 py-2.5">
@@ -282,14 +303,11 @@ export function EncuentrosSection({
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDelete(item)}
-                        title="Eliminar encuentro"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                      </Button>
+                      <ConfirmDeleteButton
+                        targetLabel={`el encuentro “${item.asignatura_nombre} · ${item.grupo_id}”`}
+                        buttonLabel={`Eliminar encuentro ${item.asignatura_nombre}`}
+                        onConfirm={() => handleDelete(item)}
+                      />
                     </div>
                   </td>
                 </tr>
@@ -302,13 +320,14 @@ export function EncuentrosSection({
       <Modal
         open={modalOpen}
         title={editing ? "Editar encuentro" : "Nuevo encuentro"}
-        subtitle="Asigna una asignatura y un docente único y fijo al grupo."
+        subtitle="Asigna grupo, materia y docente."
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className="flex flex-col gap-3 text-xs">
           <label className="flex flex-col gap-1">
             <span className="font-medium text-[var(--text-main)]">Grupo</span>
             <select
+              required
               value={grupoId}
               onChange={(e) => {
                 setGrupoId(e.target.value);
@@ -325,11 +344,40 @@ export function EncuentrosSection({
             </select>
           </label>
 
+          <label className="flex items-center gap-2 rounded-xl border border-[var(--border-soft)] px-3 py-2 text-[var(--text-main)]">
+            <input
+              type="checkbox"
+              checked={esTutoria}
+              onChange={(e) => setEsTutoria(e.target.checked)}
+              className="h-4 w-4 accent-violet-600"
+            />
+            <span className="font-medium">Es tutoría grupal</span>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-medium text-[var(--text-main)]">
+              Acoplar a grupo (opcional)
+            </span>
+            <select
+              value={grupoAcopladoId}
+              onChange={(e) => setGrupoAcopladoId(e.target.value)}
+              className="rounded-xl border border-[var(--border-soft)] bg-white px-3 py-2 text-xs text-[var(--text-main)]"
+            >
+              <option value="">Sin acoplamiento</option>
+              {gruposAnfitriones.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.id} (Periodo {g.periodo})
+                </option>
+              ))}
+            </select>
+          </label>
+
           <label className="flex flex-col gap-1">
             <span className="font-medium text-[var(--text-main)]">
               Asignatura
             </span>
             <select
+              required
               value={asignaturaId}
               onChange={(e) => {
                 setAsignaturaId(e.target.value);
@@ -348,9 +396,10 @@ export function EncuentrosSection({
 
           <label className="flex flex-col gap-1">
             <span className="font-medium text-[var(--text-main)]">
-              Docente (único y fijo)
+              Docente *
             </span>
             <select
+              required
               value={docenteId}
               onChange={(e) => setDocenteId(e.target.value)}
               className="rounded-xl border border-[var(--border-soft)] bg-white px-3 py-2 text-xs text-[var(--text-main)]"
@@ -371,6 +420,7 @@ export function EncuentrosSection({
               type="number"
               min={1}
               max={8}
+              step={1}
               required
               value={horas}
               onChange={(e) =>
@@ -406,7 +456,7 @@ export function EncuentrosSection({
           )}
 
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
               {error}
             </div>
           )}
@@ -423,7 +473,7 @@ export function EncuentrosSection({
               type="submit"
               variant="primary"
               disabled={
-                submitting || (periodoIncompatible && !confirmPeriodoMismatch)
+                !isTauriRuntime() || submitting || (periodoIncompatible && !confirmPeriodoMismatch)
               }
             >
               {submitting ? "Guardando..." : "Guardar encuentro"}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, RotateCcw, Save } from "lucide-react";
+import { CheckCircle2, RotateCcw, Save } from "../../components/icons";
 import { DisponibilidadGrid } from "../../components/DisponibilidadGrid";
 import { Button } from "../../components/ui/Button";
 import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
@@ -145,7 +145,7 @@ export function DisponibilidadEditor({
         : "Grupo";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-guide="availability" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-xs font-semibold text-[var(--text-main)]">

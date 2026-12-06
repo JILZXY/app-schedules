@@ -1,8 +1,11 @@
+import { isTauriRuntime } from "../../lib/tauri";
+import { useCreateAction } from "../../app/useCreateAction";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus } from "../../components/icons";
 import { ColorPicker } from "../../components/ColorPicker";
 import { Button } from "../../components/ui/Button";
 import { BulkDeleteButton } from "../../components/ui/BulkDeleteButton";
+import { ConfirmDeleteButton } from "../../components/ui/ConfirmDeleteButton";
 import { Modal } from "../../components/ui/Modal";
 import { getNextFreeColor } from "../../lib/colors";
 import { formatPeriodo, PERIODOS_SUGERIDOS } from "../../lib/format";
@@ -87,6 +90,8 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
     setModalOpen(true);
   }
 
+  useCreateAction("asignaturas", !loading, openCreate);
+
   function openEdit(item: Asignatura) {
     setEditing(item);
     setNombre(item.nombre);
@@ -106,8 +111,19 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
   }
 
   function addCustomPeriodo() {
-    const parsed = Number.parseInt(customPeriodo.trim(), 10);
-    if (Number.isNaN(parsed) || parsed < 1 || parsed > 99) return;
+    const rawPeriodo = customPeriodo.trim();
+    if (!rawPeriodo) return;
+    const parsed = Number(rawPeriodo);
+    if (
+      !/^\d+$/.test(rawPeriodo) ||
+      !Number.isInteger(parsed) ||
+      parsed < 1 ||
+      parsed > 99
+    ) {
+      setFormError("Usa un periodo entero entre 1 y 99.");
+      return;
+    }
+    setFormError(null);
     setPeriodos((prev) =>
       prev.includes(parsed) ? prev : [...prev, parsed].sort((x, y) => x - y),
     );
@@ -116,15 +132,20 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const nombreNormalizado = nombre.trim().replace(/\s+/g, " ");
+    if (!nombreNormalizado) {
+      setFormError("Escribe el nombre de la asignatura.");
+      return;
+    }
     if (periodos.length === 0) {
-      setFormError("Selecciona al menos un periodo con las pastillas.");
+      setFormError("Selecciona al menos un periodo.");
       return;
     }
     setSubmitting(true);
     setFormError(null);
     try {
       const payload = {
-        nombre: nombre.trim(),
+        nombre: nombreNormalizado,
         color,
         periodos,
       };
@@ -142,13 +163,8 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
   }
 
   async function handleDelete(item: Asignatura) {
-    setError(null);
-    try {
-      await deleteAsignatura(item.id);
-      await loadAll();
-    } catch (err) {
-      setError(String(err));
-    }
+    await deleteAsignatura(item.id);
+    await loadAll();
   }
 
   const pillsPool = Array.from(
@@ -163,14 +179,13 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
             Asignaturas
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Color automático libre de paleta · Periodos editables · Máscara 5×8
-            de disponibilidad por materia
+            Asigna colores y disponibilidad por periodo.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <BulkDeleteButton label="Eliminar todas las asignaturas" itemLabel="asignaturas" itemLabelSingular="asignatura" count={totalAsignaturas} disabled={loading} onConfirm={async () => { await bulkDelete("asignaturas"); await loadAll(); }} />
-          <Button variant="primary" onClick={openCreate}>
+          <Button data-guide="create-subject" variant="primary" onClick={openCreate}>
             <Plus className="h-3.5 w-3.5" />
             Nueva asignatura
           </Button>
@@ -183,8 +198,8 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-4 shadow-xs lg:col-span-5">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-4 shadow-xs lg:col-span-4">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase">
               Periodo:
@@ -229,7 +244,7 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
               .
             </div>
           ) : (
-            <ul className="motion-stagger-list flex flex-col gap-2">
+            <ul data-guide="catalog-list" className="motion-stagger-list flex flex-col gap-2">
               {asignaturas.map((a) => {
                 const active = a.id === selected?.id;
                 return (
@@ -247,7 +262,7 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
                       className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
                     >
                       <span
-                        className="h-7 w-7 shrink-0 rounded-xl border border-black/10"
+                        className="h-9 w-9 shrink-0 rounded-xl border border-black/10"
                         style={{ backgroundColor: a.color }}
                       />
                       <div className="min-w-0">
@@ -275,14 +290,11 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDelete(a)}
-                        title="Eliminar asignatura"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                      </Button>
+                      <ConfirmDeleteButton
+                        targetLabel={`la asignatura “${a.nombre}”`}
+                        buttonLabel={`Eliminar asignatura ${a.nombre}`}
+                        onConfirm={() => handleDelete(a)}
+                      />
                     </div>
                   </li>
                 );
@@ -291,7 +303,7 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
           )}
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-xs lg:col-span-7">
+        <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card)] p-5 shadow-xs lg:col-span-8">
           {!selected ? (
             <div className="flex h-full min-h-48 items-center justify-center text-xs text-[var(--text-muted)]">
               Selecciona o registra una asignatura para editar su disponibilidad
@@ -302,7 +314,7 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-soft)] pb-3">
                 <div className="flex items-center gap-3">
                   <span
-                    className="h-8 w-8 rounded-xl border border-black/10"
+                    className="h-10 w-10 rounded-xl border border-black/10"
                     style={{ backgroundColor: selected.color }}
                   />
                   <div>
@@ -338,7 +350,7 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
       <Modal
         open={modalOpen}
         title={editing ? "Editar asignatura" : "Nueva asignatura"}
-        subtitle="El color se asigna automáticamente al crearla y puedes cambiarlo aquí."
+        subtitle="Elige periodos y color."
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 text-xs">
@@ -404,7 +416,7 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
           <ColorPicker value={color} onChange={setColor} />
 
           {formError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
               {formError}
             </div>
           )}
@@ -417,7 +429,7 @@ export function AsignaturasView({ renderDisponibilidad }: AsignaturasViewProps) 
             >
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" disabled={submitting}>
+            <Button type="submit" variant="primary" disabled={!isTauriRuntime() || submitting}>
               {submitting ? "Guardando..." : "Guardar asignatura"}
             </Button>
           </div>
